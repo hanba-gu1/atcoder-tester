@@ -8,12 +8,12 @@ use crate::{
         config::{Config, Contest},
         contest::specify_task,
     },
-    ensure,
+    ensure, fail,
 };
 
 #[derive(Debug, clap::Args)]
 pub struct Open {
-    task: Option<String>,
+    task: String,
 }
 
 #[hooq(anyhow)]
@@ -23,22 +23,21 @@ impl Open {
         let (_, config) = Config::read(&current_dir)?;
         let (contest_dir, contest_data) = Contest::read(&current_dir)?;
 
-        let task = specify_task(&contest_dir, &contest_data, self.task.as_deref())?;
-        let task_dir = contest_dir.join(&task.name);
+        let task = specify_task(&contest_data, &self.task)?;
 
-        let command = config
+        let command: Vec<_> = config
             .open
             .command
-            .replace("$file", &task_dir.join("src/main.rs").to_string_lossy());
-        let command: Vec<_> = command.split_ascii_whitespace().collect();
-
-        let output = Command::new(command[0])
-            .args(if command.is_empty() {
-                &[][..]
-            } else {
-                &command[1..]
+            .iter()
+            .map(|command| {
+                command.replace("$file", &task.source_path(&contest_dir).to_string_lossy())
             })
-            .output()?;
+            .collect();
+        let [command, args @ ..] = &command[..] else {
+            fail!("open command is empty")
+        };
+
+        let output = Command::new(command).args(args).output()?;
 
         ensure!(
             output.status.success(),

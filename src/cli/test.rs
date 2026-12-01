@@ -7,17 +7,17 @@ use crate::{
     api::{
         config::{Config, Contest},
         contest::specify_task,
-        sample_test::{
-            TestStaus, build_for_test, display_all_test_results, display_test_result,
-            get_all_samples, get_sample, sample_test, test_all_sample,
+        testcase_test::{
+            build_for_test, display_all_test_results, display_test_result, get_testcases,
+            test_all_testcases, testcase_test,
         },
     },
-    ensure,
+    ensure, user_error,
 };
 
 #[derive(Debug, clap::Args)]
 pub struct Test {
-    task: Option<String>,
+    task: String,
     #[arg(short = 's', long = "sample")]
     sample: Option<usize>,
     #[arg(long = "no-build")]
@@ -26,37 +26,48 @@ pub struct Test {
 
 #[hooq(anyhow)]
 impl Test {
-    pub fn test(&self) -> Result<()> {
+    pub async fn test(&self) -> Result<()> {
         let current_dir = current_dir()?;
 
         let (root_dir, _) = Config::read(&current_dir)?;
         let (contest_dir, contest_data) = Contest::read(&current_dir)?;
-        let task = specify_task(&contest_dir, &contest_data, self.task.as_deref())?;
-
-        let task_dir = contest_dir.join(&task.name);
+        let task = specify_task(&contest_data, &self.task)?;
 
         if let Some(sample_number) = self.sample {
-            let (sample_in, sample_out) = get_sample(&task_dir, sample_number)?
-                .with_context(|| format!("Sample {sample_number} doesn't exist."))?;
+            let testcase_name = format!("sample{sample_number}");
+            let testcase = get_testcases(&contest_dir, &task.alias)?
+                .into_iter()
+                .find(|testcase| testcase.name == testcase_name)
+                .with_context(|| user_error!("Testcase `{testcase_name}` doesn't exist."))?;
 
             if !self.no_build {
                 build_for_test(&root_dir, &contest_data, task)?;
             }
-            let result = sample_test(&contest_dir, &contest_data, task, &sample_in, &sample_out)?;
-            display_test_result(sample_number, &sample_in, &sample_out, &result);
+            let result = testcase_test(&root_dir, task, &testcase).await?;
+            display_test_result(&testcase, &result);
             ensure!(
-                result.status == TestStaus::Ac,
-                "Sample {sample_number} was not passed"
+                result.status.is_ac(),
+                "Testcase `{testcase_name}` was not passed"
             );
         } else {
-            let samples = get_all_samples(&task_dir)?;
-            ensure!(!samples.is_empty(), "No sample testcase was found.");
+            let testcases = get_testcases(&contest_dir, &task.alias)?;
+            ensure!(!testcases.is_empty(), "No testcase was found.");
             if !self.no_build {
                 build_for_test(&root_dir, &contest_data, task)?;
             }
-            let (all_ac, results) = test_all_sample(&contest_dir, &contest_data, task, &samples)?;
-            display_all_test_results(&samples, &results);
-            ensure!(all_ac, "Some sample testcases were not passed.");
+            let results = test_all_testcases(&root_dir, task, &testcases).await?;
+            display_all_test_results(&testcases, &results);
+            let incorrect_testcases: Vec<_> = results
+                .iter()
+                .zip(&testcases)
+                .filter(|(result, _)| !result.status.is_ac())
+                .map(|(_, sample)| sample.name.clone())
+                .collect();
+            ensure!(
+                incorrect_testcases.is_empty(),
+                "Testcases {} were not passed.",
+                incorrect_testcases.join(", ")
+            );
         }
 
         Ok(())

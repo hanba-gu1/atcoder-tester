@@ -1,28 +1,20 @@
 [template]
 path = "template/src/main.rs"
+edition = "2024"
+dependencies = '''
+libs.workspace = true
+proconio = "0.5.0"
+'''
 
 [libs]
 path = "libs/src/lib.rs"
 
-[generate]
-cargo_toml = """[package]
-name = "$name"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-libs.workspace = true
-proconio = "0.5.0"
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(actester)'] }
-"""
-
 [submit]
-sample_test = true
+test = true
+language_id = "6088"
 
 [clip]
-sample_test = true
+test = true
 
 [open]
-command = "code $file"
+command = ["code", "$file"]

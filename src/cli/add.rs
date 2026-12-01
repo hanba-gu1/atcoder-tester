@@ -1,11 +1,18 @@
-use std::{collections::HashSet, env::current_dir};
+use std::{env::current_dir, time::Duration};
 
-use crate::api::{
-    config::{CONTEST_DATA_FILE_NAME, Config, Contest, Task},
-    contest::{get_contest_title, get_tasks_name_and_title, set_task_crate},
-    http::{build_client, get_html},
+use crate::{
+    api::{
+        cargo_toml::{Bin, CargoToml, Package},
+        config::{Config, Contest},
+        contest::make_testcases_yaml,
+        http::{build_client, get_html},
+        read_html::{get_contest_title, get_tasks, read_sample_testcases},
+    },
+    ensure,
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
+use dir_structure::prelude::*;
+use dir_structure_tools::dir_children::DirChildren;
 use hooq::hooq;
 use reqwest::Url;
 use tokio::fs;
@@ -14,6 +21,19 @@ use toml_edit::{Array, DocumentMut, Item, Table, Value};
 #[derive(Debug, clap::Args)]
 pub struct Add {
     contest: String,
+}
+
+#[derive(dir_structure::DirStructure)]
+struct ContestDir {
+    #[dir_structure(path = "Cargo.toml")]
+    cargo_toml: String,
+    #[dir_structure(path = "contest.json")]
+    contest_data: String,
+
+    #[dir_structure(path = "src/bin")]
+    bin: DirChildren<String>,
+    #[dir_structure(path = "testcases")]
+    testcases: DirChildren<String>,
 }
 
 #[hooq(anyhow)]
@@ -27,7 +47,6 @@ impl Add {
             !contest_dir.join("contest.json").exists(),
             "contest.json is already exists."
         );
-        fs::create_dir_all(&contest_dir).await?;
 
         let tasks_page_url = Url::parse(&format!(
             "https://atcoder.jp/contests/{}/tasks?lang=ja",
@@ -37,46 +56,61 @@ impl Add {
         let tasks_page_html = get_html(&client, tasks_page_url).await?;
 
         let contest_title = get_contest_title(&tasks_page_html)?;
-        let tasks = get_tasks_name_and_title(&tasks_page_html)?;
+        let tasks = get_tasks(&tasks_page_html)?;
+
+        let template_file_path = root_dir.join(&config.template.path);
+        let template_file_text = fs::read_to_string(&template_file_path).await?;
+
+        let mut bin = DirChildren::new();
+        let mut testcases = DirChildren::new();
+        let mut cargo_toml_bin = Vec::new();
+        for task in &tasks {
+            let wait_time = tokio::time::Instant::now() + Duration::from_millis(500);
+            eprintln!("loading task `{}`", task.title);
+
+            let task_page_url = Url::parse(&format!(
+                "https://atcoder.jp/contests/{contest}/tasks/{task}?lang=ja",
+                contest = self.contest,
+                task = task.name,
+            ))?;
+            let task_page_html = get_html(&client, task_page_url).await?;
+            let (sample_inputs, sample_outputs) = read_sample_testcases(&task_page_html)?;
+            let yaml = make_testcases_yaml(&sample_inputs, &sample_outputs);
+
+            bin.push(format!("{}.rs", task.alias), template_file_text.clone());
+            testcases.push(format!("{}.yaml", task.alias), yaml);
+            cargo_toml_bin.push(Bin {
+                name: task.name.clone(),
+                path: format!("src/bin/{}.rs", task.alias),
+            });
+
+            tokio::time::sleep_until(wait_time).await;
+        }
+
+        let cargo_toml = CargoToml {
+            package: Package {
+                name: self.contest.clone(),
+                version: "0.1.0".to_owned(),
+                edition: config.template.edition.clone(),
+            },
+            bin: cargo_toml_bin,
+        };
+        let mut cargo_toml = toml::to_string(&cargo_toml)?;
+        cargo_toml.push_str("\n[dependencies]\n");
+        cargo_toml.push_str(&config.template.dependencies);
 
         let contest_data = Contest {
             name: self.contest.clone(),
-            title: contest_title,
-            tasks: tasks
-                .iter()
-                .cloned()
-                .map(|(name, title)| Task { name, title })
-                .collect(),
+            title: contest_title.clone(),
+            tasks,
         };
-        fs::write(
-            contest_dir.join(CONTEST_DATA_FILE_NAME),
-            &serde_json::to_string_pretty(&contest_data)?,
-        )
-        .await?;
-
-        let template_file_path = root_dir.join(&config.template.path);
-        let template_file_text = fs::read(&template_file_path).await?;
-
-        for (task, _) in &tasks {
-            let task_page_url = Url::parse(&format!(
-                "https://atcoder.jp/contests/{}/tasks/{task}?lang=ja",
-                self.contest
-            ))
-            .unwrap();
-            let task_page_html = get_html(&client, task_page_url)
-                .await
-                .context(format!("failed to get task `{task}` page"))?;
-
-            set_task_crate(
-                &self.contest,
-                task,
-                &config,
-                &contest_dir,
-                &template_file_text,
-                &task_page_html,
-            )
-            .await?;
+        ContestDir {
+            cargo_toml,
+            contest_data: serde_json::to_string_pretty(&contest_data)?,
+            bin,
+            testcases,
         }
+        .write(&contest_dir)?;
 
         let cargo_toml_path = root_dir.join("Cargo.toml");
 
@@ -90,18 +124,16 @@ impl Add {
             .entry("members")
             .or_insert(Item::Value(Value::Array(Array::new())))
             .as_array_mut()?;
-        let members_set: HashSet<_> = workspace_members
+        if workspace_members
             .iter()
-            .map(|member| member.as_str().map(str::to_string))
-            .collect::<Option<_>>()?;
-        workspace_members.extend(tasks.iter().filter_map(|(task, _)| {
-            let task_dir = format!("{}/{}", contest_data.name, task);
-            (!members_set.contains(&task_dir)).then_some(task_dir)
-        }));
+            .all(|member| member.as_str().is_none_or(|member| member != self.contest))
+        {
+            workspace_members.push(&self.contest);
+        }
 
         fs::write(&cargo_toml_path, workspace_toml.to_string()).await?;
 
-        println!("added contest `{}`", contest_data.title);
+        println!("added contest `{}`", contest_title);
 
         Ok(())
     }

@@ -8,6 +8,8 @@ use hooq::hooq;
 use reqwest::{Client, IntoUrl, Url, cookie::Jar};
 use scraper::Html;
 
+use crate::user_error;
+
 #[hooq(anyhow)]
 pub fn set_session_token(session_token: &str) -> Result<()> {
     let actester_dir = home_dir()?.join(".actester");
@@ -36,6 +38,7 @@ fn read_session_token() -> Result<Option<String>> {
     Ok(session_token)
 }
 
+#[hooq(anyhow)]
 pub fn build_client() -> Result<Client> {
     let cookies = Arc::new(Jar::default());
 
@@ -49,8 +52,14 @@ pub fn build_client() -> Result<Client> {
     Ok(client)
 }
 
+#[hooq(anyhow)]
 pub async fn get_html(client: &Client, url: impl IntoUrl) -> Result<Html> {
-    let response = client.get(url).send().await?;
+    let response = client
+        .get(url)
+        .send()
+        .await?
+        .error_for_status()
+        .map_err(|err| user_error!("{err}"))?;
 
     let document = response.text().await?;
 

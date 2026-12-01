@@ -1,17 +1,21 @@
 mod display;
 
 use std::{
-    fs,
-    io::Write as _,
+    fs::File,
+    io,
     path::Path,
     process::{self, Output, Stdio},
-    thread,
-    time::{Duration, Instant},
 };
 
-use anyhow::{Context as _, Result, anyhow};
+use anyhow::{Context as _, Result};
 use crossterm::style::Stylize as _;
+use futures::future::try_join_all;
 use hooq::hooq;
+use serde::Deserialize;
+use tokio::{
+    io::AsyncWriteExt as _,
+    time::{Duration, Instant},
+};
 
 use crate::{
     api::config::{Contest, Task},
@@ -19,13 +23,22 @@ use crate::{
 };
 use display::Window;
 
+#[derive(Debug, Deserialize)]
+pub struct TestCase {
+    pub name: String,
+    pub input: String,
+    pub output: String,
+}
+
 #[hooq(anyhow)]
 pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<()> {
     let build_output = process::Command::new("cargo")
         .args([
             "build",
             "--package",
-            &format!("{}-{}", contest_data.name, task.name),
+            &contest_data.name,
+            "--bin",
+            &task.name,
         ])
         .current_dir(root_dir)
         .stderr(Stdio::inherit())
@@ -35,42 +48,29 @@ pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> R
 }
 
 #[hooq(anyhow)]
-pub fn get_sample(task_dir: &Path, sample_number: usize) -> Result<Option<(String, String)>> {
-    let sample_in_file = task_dir.join(format!("samples/{sample_number}.in"));
-    let sample_out_file = task_dir.join(format!("samples/{sample_number}.out"));
-    (sample_in_file.is_file() && sample_out_file.is_file())
-        .then(|| -> Result<_> {
-            let sample_in = fs::read_to_string(&sample_in_file)?;
-            let sample_out = fs::read_to_string(&sample_out_file)?;
-            Ok((sample_in, sample_out))
-        })
-        .transpose()
-}
-
-#[hooq(anyhow)]
-pub fn get_all_samples(task_dir: &Path) -> Result<Vec<(String, String)>> {
-    let mut samples = Vec::new();
-    for i in 1.. {
-        if let Some(sample) = get_sample(task_dir, i)? {
-            samples.push(sample);
-        } else {
-            break;
-        }
-    }
-    Ok(samples)
+pub fn get_testcases(contest_dir: &Path, alias: &str) -> Result<Vec<TestCase>> {
+    let testcase_file = contest_dir.join(format!("testcases/{alias}.yaml"));
+    let testcase_file = File::open(testcase_file)?;
+    let testcases: Vec<TestCase> = serde_yaml::from_reader(testcase_file)?;
+    Ok(testcases)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TestStaus {
+pub enum TestStatus {
     Ac,
     Wa,
     Re,
     Tle,
 }
+impl TestStatus {
+    pub fn is_ac(&self) -> bool {
+        matches!(self, Self::Ac)
+    }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct TestResult {
-    pub status: TestStaus,
+    pub status: TestStatus,
     pub output: Output,
     pub exec_time: Duration,
 }
@@ -107,54 +107,56 @@ fn is_correct_all(out: &[u8], correct: &str) -> bool {
 }
 
 #[hooq(anyhow)]
-fn run_test(exec_file: &Path, input: &str) -> Result<(bool, Output, Duration)> {
-    let mut child = process::Command::new(exec_file)
+async fn run_test(
+    exec_file: &Path,
+    input: &str,
+    time_limit: Duration,
+) -> Result<(bool, Output, Duration)> {
+    let mut child = tokio::process::Command::new(exec_file)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    child.stdin.take()?.write_all(input.as_ref())?;
+    if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
+        && err.kind() != io::ErrorKind::BrokenPipe
+    {
+        Err(err)?;
+    }
 
     let start_time = Instant::now();
-    let timeout = Duration::from_secs(6);
-    let is_tle = loop {
-        match child.try_wait()? {
-            Some(_) => break false,
-            None if start_time.elapsed() >= timeout => {
-                child.kill()?;
-                break true;
-            }
-            None => thread::sleep(Duration::from_millis(1)),
-        }
-    };
-    let exec_time = start_time.elapsed();
-    let output = child.wait_with_output()?;
 
-    Ok((is_tle, output, exec_time))
+    let is_timeout = tokio::time::timeout(time_limit, child.wait())
+        .await
+        .is_err();
+    if is_timeout {
+        child.kill().await?;
+    }
+    let output = child.wait_with_output().await?;
+
+    let exec_time = start_time.elapsed();
+
+    Ok((is_timeout, output, exec_time))
 }
 
 #[hooq(anyhow)]
-pub fn sample_test(
-    contest_dir: &Path,
-    contest_data: &Contest,
+pub async fn testcase_test(
+    root_dir: &Path,
     task: &Task,
-    sample_in: &str,
-    sample_out: &str,
+    testcase: &TestCase,
 ) -> Result<TestResult> {
-    let exec_file = contest_dir
-        .parent()?
-        .join(format!("target/debug/{}-{}", contest_data.name, task.name));
+    let exec_file = task.debug_exec_file_path(root_dir);
 
-    let (is_tle, output, exec_time) = run_test(&exec_file, sample_in)?;
+    let time_limit = Duration::from_secs(6);
+    let (is_timeout, output, exec_time) = run_test(&exec_file, &testcase.input, time_limit).await?;
 
-    let status = if is_tle {
-        TestStaus::Tle
+    let status = if is_timeout {
+        TestStatus::Tle
     } else if !output.status.success() {
-        TestStaus::Re
-    } else if is_correct_all(&output.stdout, sample_out) {
-        TestStaus::Ac
+        TestStatus::Re
+    } else if is_correct_all(&output.stdout, &testcase.output) {
+        TestStatus::Ac
     } else {
-        TestStaus::Wa
+        TestStatus::Wa
     };
 
     Ok(TestResult {
@@ -165,45 +167,25 @@ pub fn sample_test(
 }
 
 #[hooq(anyhow)]
-pub fn test_all_sample(
-    contest_dir: &Path,
-    contest_data: &Contest,
+pub async fn test_all_testcases(
+    root_dir: &Path,
     task: &Task,
-    samples: &[(String, String)],
-) -> Result<(bool, Vec<TestResult>)> {
-    thread::scope(|s| -> Result<_> {
-        let handles: Vec<_> = samples
+    testcases: &[TestCase],
+) -> Result<Vec<TestResult>> {
+    try_join_all(
+        testcases
             .iter()
-            .map(|(sample_in, sample_out)| {
-                let test =
-                    move || sample_test(contest_dir, contest_data, task, sample_in, sample_out);
-                s.spawn(test)
-            })
-            .collect();
-
-        let mut ret = Vec::with_capacity(samples.len());
-        let mut all_ac = true;
-        for handle in handles {
-            let result = handle.join().map_err(|err| anyhow!("{err:?}"))??;
-            all_ac &= result.status == TestStaus::Ac;
-            ret.push(result);
-        }
-
-        Ok((all_ac, ret))
-    })
+            .map(|testcase| testcase_test(root_dir, task, testcase)),
+    )
+    .await
 }
 
-pub fn display_test_result(
-    sample_number: usize,
-    sample_in: &str,
-    sample_out: &str,
-    result: &TestResult,
-) {
+pub fn display_test_result(testcase: &TestCase, result: &TestResult) {
     let status_text = match result.status {
-        TestStaus::Ac => " AC ".on_green().bold(),
-        TestStaus::Wa => " WA ".on_yellow().bold(),
-        TestStaus::Re => " RE ".on_yellow().bold(),
-        TestStaus::Tle => " TLE ".on_yellow().bold(),
+        TestStatus::Ac => " AC ".on_green().bold(),
+        TestStatus::Wa => " WA ".on_yellow().bold(),
+        TestStatus::Re => " RE ".on_yellow().bold(),
+        TestStatus::Tle => " TLE ".on_yellow().bold(),
     };
 
     let width = terminal_size::terminal_size()
@@ -211,10 +193,11 @@ pub fn display_test_result(
         .unwrap_or(127);
 
     eprintln!(
-        "Sample{sample_number}    {status_text}   {} ms",
-        result.exec_time.as_millis()
+        "{testcase_name}    {status_text}   {exec_time} ms",
+        testcase_name = testcase.name,
+        exec_time = result.exec_time.as_millis(),
     );
-    let stdin_window = Window::new("Standard Input", sample_in);
+    let stdin_window = Window::new("Standard Input", &testcase.input);
     if result.output.stderr.is_empty() {
         stdin_window.print(width);
     } else {
@@ -224,7 +207,7 @@ pub fn display_test_result(
         );
         Window::horizontal_print(&[stdin_window, stderr_window], width);
     }
-    let expected_window = Window::new("Expected Output", sample_out);
+    let expected_window = Window::new("Expected Output", &testcase.output);
     let stdout_window = Window::new(
         "Standard Output",
         String::from_utf8_lossy(&result.output.stdout),
@@ -232,9 +215,9 @@ pub fn display_test_result(
     Window::horizontal_print(&[expected_window, stdout_window], width);
 }
 
-pub fn display_all_test_results(samples: &[(String, String)], results: &[TestResult]) {
-    for (i, ((sample_in, sample_out), result)) in samples.iter().zip(results).enumerate() {
-        display_test_result(i + 1, sample_in, sample_out, result);
+pub fn display_all_test_results(samples: &[TestCase], results: &[TestResult]) {
+    for (testcase, result) in samples.iter().zip(results) {
+        display_test_result(testcase, result);
     }
 }
 
