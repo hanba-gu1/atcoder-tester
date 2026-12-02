@@ -1,5 +1,3 @@
-mod display;
-
 use std::{
     fs::File,
     io,
@@ -18,10 +16,12 @@ use tokio::{
 };
 
 use crate::{
-    api::config::{Contest, Task},
+    api::{
+        config::{Contest, Task},
+        display::Window,
+    },
     ensure,
 };
-use display::Window;
 
 #[derive(Debug, Deserialize)]
 pub struct TestCase {
