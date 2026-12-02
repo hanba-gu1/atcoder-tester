@@ -13,8 +13,8 @@ arboard = "3.7.0"
 clap = { version = "4.6.10", features = ["derive"] }
 crossterm = "0.29.0"
 dialoguer = "0.12.0"
-dir-structure = { version = "0.3.0", default-features = false, features = ["assert_eq", "async", "derive"] }
-dir-structure-tools = { version = "0.3.0", default-features = false, features = ["tools", "dir-children", "json"]}
+dir-structure = { version = "0.3.0", default-features = false, features = ["derive"] }
+dir-structure-tools = { version = "0.3.0", default-features = false, features = ["tools", "dir-children"]}
 dirs = "7.0.0"
 futures = "0.3.34"
 hooq = "0.3.1"
