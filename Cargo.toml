@@ -8,9 +8,9 @@ name = "act"
 path = "src/main.rs" 
 
 [dependencies]
-anyhow = "1.0.102"
-arboard = "3.6.1"
-clap = { version = "4.6.1", features = ["derive"] }
+anyhow = "1.0.105"
+arboard = "3.7.0"
+clap = { version = "4.6.10", features = ["derive"] }
 crossterm = "0.29.0"
 dialoguer = "0.12.0"
 dir-structure = { version = "0.3.0", default-features = false, features = ["assert_eq", "async", "derive"] }
@@ -20,16 +20,16 @@ futures = "0.3.34"
 hooq = "0.3.1"
 percent-encoding = "2.3.2"
 prettyplease = "0.2.37"
-reqwest = { version = "0.13.3", features = ["cookies"] }
+reqwest = { version = "0.13.5", features = ["cookies"] }
 scraper = "0.26.0"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.149"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 serde_yaml = "0.9.34"
-syn = { version = "2.0.117", features = ["visit-mut"] }
+syn = { version = "2.0.119", features = ["visit-mut"] }
 syn-file-expand = "0.3.0"
 terminal_size = "0.4.4"
 thiserror = "2.0.21"
-tokio = { version = "1.52.2", features = ["full"] }
-toml = "1.1.2"
-toml_edit = "0.25.11"
-unicode-width = "0.2.2"
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"
+toml_edit = "0.25.21"
+unicode-width = "0.2.3"
