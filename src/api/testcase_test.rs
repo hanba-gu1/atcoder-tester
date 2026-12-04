@@ -117,17 +117,31 @@ async fn run_test(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
-        && err.kind() != io::ErrorKind::BrokenPipe
-    {
-        Err(err)?;
-    }
 
     let start_time = Instant::now();
 
-    let is_timeout = tokio::time::timeout(time_limit, child.wait())
-        .await
-        .is_err();
+    let result: Result<Result<_>, _> = tokio::time::timeout(
+        time_limit,
+        async {
+            if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
+                && err.kind() != io::ErrorKind::BrokenPipe
+            {
+                Err(anyhow::Error::from(err))
+            } else {
+                child.wait().await.map_err(|err| err.into())
+            }
+        },
+    )
+    .await;
+
+    let is_timeout = match result {
+        Ok(res) => {
+            res?;
+            false
+        }
+        Err(_) => true,
+    };
+
     if is_timeout {
         child.kill().await?;
     }
