@@ -132,16 +132,14 @@ async fn run_test(
     .await;
 
     let is_timeout = match result {
-        Ok(res) => {
-            res?;
-            false
-        }
+        Ok(Ok(_)) => false,
+        Ok(Err(err)) => Err(err)?,
         Err(_) => true,
     };
-
     if is_timeout {
         child.kill().await?;
     }
+
     let output = child.wait_with_output().await?;
 
     let exec_time = start_time.elapsed();
