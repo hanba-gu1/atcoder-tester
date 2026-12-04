@@ -130,15 +130,13 @@ async fn run_test(
         }
     })
     .await;
+    child.kill().await?;
 
     let is_timeout = match result {
         Ok(Ok(_)) => false,
         Ok(Err(err)) => Err(err)?,
         Err(_) => true,
     };
-    if is_timeout {
-        child.kill().await?;
-    }
 
     let output = child.wait_with_output().await?;
 
