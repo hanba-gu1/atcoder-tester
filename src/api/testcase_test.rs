@@ -120,18 +120,15 @@ async fn run_test(
 
     let start_time = Instant::now();
 
-    let result: Result<Result<_>, _> = tokio::time::timeout(
-        time_limit,
-        async {
-            if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
-                && err.kind() != io::ErrorKind::BrokenPipe
-            {
-                Err(anyhow::Error::from(err))
-            } else {
-                child.wait().await.map_err(|err| err.into())
-            }
-        },
-    )
+    let result: Result<Result<_>, _> = tokio::time::timeout(time_limit, async {
+        if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
+            && err.kind() != io::ErrorKind::BrokenPipe
+        {
+            Err(anyhow::Error::from(err))
+        } else {
+            child.wait().await.map_err(|err| err.into())
+        }
+    })
     .await;
 
     let is_timeout = match result {

@@ -1,4 +1,4 @@
-use std::{iter, time::Duration};
+use std::{iter, path::Path, time::Duration};
 
 use anyhow::{Context as _, Result};
 use hooq::hooq;
@@ -7,12 +7,27 @@ use reqwest::{Client, Url};
 
 use crate::{
     api::{
-        config::{Config, Contest, Task},
+        config::{CONTEST_DATA_FILE_NAME, Config, Contest, Task},
         http::get_html,
         read_html::get_csrf_token,
     },
-    ensure, user_error,
+    ensure, fail, user_error,
 };
+
+pub fn search_contest_dir(dir: &Path) -> Result<&Path> {
+    let mut ret_dir = dir;
+    while !ret_dir.join(CONTEST_DATA_FILE_NAME).exists() {
+        if let Some(temp) = ret_dir.parent() {
+            ret_dir = temp;
+        } else {
+            fail!(
+                "could not find `{CONTEST_DATA_FILE_NAME}` in `{}` or any parent directory",
+                dir.display()
+            )
+        }
+    }
+    Ok(ret_dir)
+}
 
 #[hooq(anyhow)]
 pub fn specify_task<'a>(contest_data: &'a Contest, task_number: &str) -> Result<&'a Task> {

@@ -1,4 +1,4 @@
-use std::env::current_dir;
+use std::{env::current_dir, path::Path};
 
 use anyhow::Result;
 use dialoguer::{Confirm, theme::ColorfulTheme};
@@ -7,7 +7,7 @@ use hooq::hooq;
 use crate::{
     api::{
         config::{Config, Contest},
-        contest::{specify_task, submit_code},
+        contest::{search_contest_dir, specify_task, submit_code},
         expand_files::expand_files,
         http::build_client,
         testcase_test::{
@@ -20,6 +20,8 @@ use crate::{
 #[derive(Debug, clap::Args)]
 pub struct Submit {
     task: String,
+    #[arg(long = "contest", short = 'c')]
+    contest: Option<String>,
     #[arg(long = "no-test")]
     no_test: bool,
     #[arg(long = "no-build")]
@@ -32,7 +34,12 @@ impl Submit {
         let client = build_client()?;
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
-        let (contest_dir, contest_data) = Contest::read(&current_dir)?;
+        let contest_dir = self
+            .contest
+            .as_ref()
+            .map(|contest| Ok(root_dir.join(contest)))
+            .unwrap_or_else(|| search_contest_dir(&current_dir).map(Path::to_path_buf))?;
+        let contest_data = Contest::read(&contest_dir)?;
 
         let task = specify_task(&contest_data, &self.task)?;
 

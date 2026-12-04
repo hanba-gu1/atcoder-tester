@@ -1,4 +1,4 @@
-use std::{env::current_dir, time::Duration};
+use std::{env::current_dir, path::Path, time::Duration};
 
 use anyhow::Result;
 use arboard::Clipboard;
@@ -8,7 +8,7 @@ use tokio::time::sleep;
 use crate::{
     api::{
         config::{Config, Contest},
-        contest::specify_task,
+        contest::{search_contest_dir, specify_task},
         expand_files::expand_files,
         testcase_test::{
             build_for_test, display_all_test_results, get_testcases, test_all_testcases,
@@ -20,6 +20,8 @@ use crate::{
 #[derive(Debug, clap::Args)]
 pub struct Clip {
     task: String,
+    #[arg(long = "contest", short = 'c')]
+    contest: Option<String>,
     #[arg(long = "no-test")]
     no_test: bool,
     #[arg(long = "no-build")]
@@ -33,7 +35,12 @@ impl Clip {
 
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
-        let (contest_dir, contest_data) = Contest::read(&current_dir)?;
+        let contest_dir = self
+            .contest
+            .as_ref()
+            .map(|contest| Ok(root_dir.join(contest)))
+            .unwrap_or_else(|| search_contest_dir(&current_dir).map(Path::to_path_buf))?;
+        let contest_data = Contest::read(&contest_dir)?;
 
         let task = specify_task(&contest_data, &self.task)?;
 

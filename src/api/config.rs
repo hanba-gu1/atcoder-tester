@@ -82,25 +82,13 @@ pub struct Contest {
 
 #[hooq(anyhow)]
 impl Contest {
-    pub fn read(dir: &Path) -> Result<(PathBuf, Self)> {
-        let mut reading_dir = dir.to_path_buf();
+    pub fn read(contest_dir: &Path) -> Result<Self> {
+        let contest_data_file_path = contest_dir.join(CONTEST_DATA_FILE_NAME);
+        let content = fs::read(contest_data_file_path)
+            .with_context(|| format!("failed read `{CONTEST_DATA_FILE_NAME}`"))?;
+        let contest_data: Contest = serde_json::from_slice(&content)?;
 
-        let contest_data = loop {
-            let contest_data_file_path = reading_dir.join(CONTEST_DATA_FILE_NAME);
-            if contest_data_file_path.exists() {
-                let content = fs::read(contest_data_file_path)
-                    .context(format!("failed read `{CONTEST_DATA_FILE_NAME}`"))?;
-                let contest_data = serde_json::from_slice::<Contest>(&content)?;
-                break contest_data;
-            }
-            ensure!(
-                reading_dir.pop(),
-                "could not find `{CONTEST_DATA_FILE_NAME}` in `{}` or any parent directory",
-                dir.display(),
-            );
-        };
-
-        Ok((reading_dir, contest_data))
+        Ok(contest_data)
     }
 }
 
