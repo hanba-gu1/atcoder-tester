@@ -5,7 +5,7 @@ use std::{
     process::{self, Output, Stdio},
 };
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, anyhow};
 use crossterm::style::Stylize as _;
 use futures::future::try_join_all;
 use hooq::hooq;
@@ -120,16 +120,17 @@ async fn run_test(
 
     let start_time = Instant::now();
 
-    let result: Result<Result<_>, _> = tokio::time::timeout(time_limit, async {
+    let result = tokio::time::timeout(time_limit, async {
         if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
             && err.kind() != io::ErrorKind::BrokenPipe
         {
-            Err(anyhow::Error::from(err))
+            Err(anyhow!(err))
         } else {
-            child.wait().await.map_err(|err| err.into())
+            child.wait().await.map_err(|err| anyhow!(err))
         }
     })
     .await;
+    let exec_time = start_time.elapsed();
     child.kill().await?;
 
     let is_timeout = match result {
@@ -139,8 +140,6 @@ async fn run_test(
     };
 
     let output = child.wait_with_output().await?;
-
-    let exec_time = start_time.elapsed();
 
     Ok((is_timeout, output, exec_time))
 }
