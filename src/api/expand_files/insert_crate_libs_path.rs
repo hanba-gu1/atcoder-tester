@@ -1,5 +1,6 @@
 use std::mem;
 
+use proc_macro2::{TokenStream, TokenTree};
 use syn::{fold::Fold, spanned::Spanned};
 
 const LIBS_CRATE_NAME: &str = "libs";
@@ -69,6 +70,54 @@ impl Fold for CrateLibsPathInserter {
     fn fold_vis_restricted(&mut self, node: syn::VisRestricted) -> syn::VisRestricted {
         node
     }
+    fn fold_macro(&mut self, mut node: syn::Macro) -> syn::Macro {
+        fn insert_crate_path_in_macro_stream(tokens: TokenStream) -> TokenStream {
+            let mut is_prev_dollar = false;
+            let mut ret_tokens = Vec::new();
+            for token_tree in tokens {
+                match token_tree {
+                    TokenTree::Punct(punct) if punct.as_char() == '$' => {
+                        is_prev_dollar = true;
+                        ret_tokens.push(TokenTree::Punct(punct));
+                    }
+                    TokenTree::Ident(ident) if is_prev_dollar && ident == "crate" => {
+                        let span = ident.span();
+                        is_prev_dollar = false;
+                        ret_tokens.extend([
+                            TokenTree::Ident(ident),
+                            TokenTree::Punct(proc_macro2::Punct::new(
+                                ':',
+                                proc_macro2::Spacing::Joint,
+                            )),
+                            TokenTree::Punct(proc_macro2::Punct::new(
+                                ':',
+                                proc_macro2::Spacing::Alone,
+                            )),
+                            TokenTree::Ident(proc_macro2::Ident::new(
+                                LIBS_CRATE_NAME,
+                                span,
+                            )),
+                        ]);
+                    }
+                    TokenTree::Group(group) => {
+                        is_prev_dollar = false;
+                        ret_tokens.push(TokenTree::Group(proc_macro2::Group::new(
+                            group.delimiter(),
+                            insert_crate_path_in_macro_stream(group.stream()),
+                        )));
+                    }
+                    other => {
+                        is_prev_dollar = false;
+                        ret_tokens.push(other);
+                    }
+                }
+            }
+            ret_tokens.into_iter().collect()
+        }
+
+        node.tokens = insert_crate_path_in_macro_stream(node.tokens);
+        node
+    }
 }
 
 #[cfg(test)]
@@ -84,6 +133,15 @@ mod test {
             use ::{crate as self_crate, x};
             use {crate as self_crate2, y};
 
+            macro_rules! some_macro {
+                (rule, $arg1:expr) => {
+                    $crate::some_func($arg1, 10);
+                    for i in 0..10 {
+                        $crate::some_macro!(i, $arg1);
+                    }
+                };
+            }
+
             fn main() {
                 let a: crate::some_mod::SomeType = crate::some_mod::some_func();
             }
@@ -96,6 +154,15 @@ mod test {
             use crate::libs::{a, b, c::d};
             use ::{crate::libs as self_crate, x};
             use {crate::libs as self_crate2, y};
+
+            macro_rules! some_macro {
+                (rule, $arg1:expr) => {
+                    $crate::libs::some_func($arg1, 10);
+                    for i in 0..10 {
+                        $crate::libs::some_macro!(i, $arg1);
+                    }
+                };
+            }
 
             fn main() {
                 let a: crate::libs::some_mod::SomeType = crate::libs::some_mod::some_func();

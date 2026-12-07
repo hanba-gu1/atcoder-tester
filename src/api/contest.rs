@@ -35,11 +35,8 @@ pub fn specify_task<'a>(contest_data: &'a Contest, task_number: &str) -> Result<
         .tasks
         .iter()
         .find(|task| {
-            [
-                task.alias.to_lowercase(),
-                task.name.to_lowercase(),
-            ]
-            .contains(&task_number.to_lowercase())
+            [task.alias.to_lowercase(), task.name.to_lowercase()]
+                .contains(&task_number.to_lowercase())
         })
         .ok_or_else(|| user_error!("task does not exist"))
 }
