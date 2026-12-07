@@ -1,5 +1,5 @@
 #[derive(thiserror::Error, Debug)]
-#[error("{}", self.0)]
+#[error("{0}")]
 pub struct UserError(String);
 impl UserError {
     pub fn new(message: String) -> Self {
