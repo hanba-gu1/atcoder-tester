@@ -10,9 +10,7 @@ use crate::{
         config::{Config, Contest},
         contest::{search_contest_dir, specify_task},
         expand_files::expand_files,
-        testcase_test::{
-            build_for_test, display_all_test_results, get_testcases, test_all_testcases,
-        },
+        testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
     },
     fail,
 };

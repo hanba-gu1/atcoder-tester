@@ -10,9 +10,7 @@ use crate::{
         contest::{search_contest_dir, specify_task, submit_code},
         expand_files::expand_files,
         http::build_client,
-        testcase_test::{
-            build_for_test, display_all_test_results, get_testcases, test_all_testcases,
-        },
+        testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
     },
     ensure,
 };

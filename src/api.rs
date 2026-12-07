@@ -4,6 +4,6 @@ pub mod contest;
 pub mod expand_files;
 pub mod http;
 pub mod read_html;
-pub mod testcase_test;
+pub mod testcase;
 
 mod display;

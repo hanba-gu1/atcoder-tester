@@ -7,7 +7,7 @@ use crate::{
     api::{
         config::{Config, Contest},
         contest::{search_contest_dir, specify_task},
-        testcase_test::{
+        testcase::{
             build_for_test, display_all_test_results, display_test_result, get_testcases,
             test_all_testcases, testcase_test,
         },
