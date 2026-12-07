@@ -63,17 +63,17 @@ pub fn read_sample_testcases(html: &Html) -> Result<(Vec<String>, Vec<String>)> 
         let Some(h3_elem) = section_elem.select(h3_selector).next() else {
             continue;
         };
-        let h3_text = h3_elem.inner_html();
+        let h3_text: String = h3_elem.text().collect();
         let h3_text = h3_text.trim_start();
         if h3_text.starts_with("入力例")
             && let Some(pre_elem) = section_elem.select(pre_selector).next()
         {
-            let pre_text = pre_elem.inner_html();
+            let pre_text: String = pre_elem.text().collect();
             sample_inputs.push(pre_text);
         } else if h3_text.starts_with("出力例")
             && let Some(pre_elem) = section_elem.select(pre_selector).next()
         {
-            let pre_text = pre_elem.inner_html();
+            let pre_text: String = pre_elem.text().collect();
             sample_outputs.push(pre_text);
         }
     }

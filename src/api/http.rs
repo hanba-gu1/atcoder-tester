@@ -1,4 +1,4 @@
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::{fs, sync::Arc};
 
@@ -15,13 +15,14 @@ pub fn set_session_token(session_token: &str) -> Result<()> {
     let actester_dir = home_dir()?.join(".actester");
     let session_token_file_path = actester_dir.join("session_token");
     fs::create_dir_all(&actester_dir)?;
-    fs::write(&session_token_file_path, session_token)?;
-    #[cfg(target_os = "linux")]
+    fs::write("", session_token)?;
+    #[cfg(unix)]
     {
         let mut perm = fs::metadata(&session_token_file_path)?.permissions();
         perm.set_mode(0o600);
         fs::set_permissions(&session_token_file_path, perm)?;
     }
+    fs::write(&session_token_file_path, session_token)?;
 
     Ok(())
 }

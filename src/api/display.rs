@@ -23,9 +23,7 @@ impl Window {
                 }
                 temp_line.push(c);
             }
-            if !temp_line.is_empty() {
-                content_lines.push(temp_line);
-            }
+            content_lines.push(temp_line);
         }
         content_lines
     }

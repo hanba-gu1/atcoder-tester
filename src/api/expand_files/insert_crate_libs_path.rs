@@ -66,6 +66,9 @@ impl Fold for CrateLibsPathInserter {
             other => other,
         }
     }
+    fn fold_vis_restricted(&mut self, node: syn::VisRestricted) -> syn::VisRestricted {
+        node
+    }
 }
 
 #[cfg(test)]
