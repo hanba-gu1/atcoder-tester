@@ -11,7 +11,8 @@ use futures::future::try_join_all;
 use hooq::hooq;
 use serde::Deserialize;
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt as _}, time::{Duration, Instant},
+    io::{AsyncReadExt, AsyncWriteExt as _},
+    time::{Duration, Instant},
 };
 
 use crate::{

@@ -93,10 +93,7 @@ impl Fold for CrateLibsPathInserter {
                                 ':',
                                 proc_macro2::Spacing::Alone,
                             )),
-                            TokenTree::Ident(proc_macro2::Ident::new(
-                                LIBS_CRATE_NAME,
-                                span,
-                            )),
+                            TokenTree::Ident(proc_macro2::Ident::new(LIBS_CRATE_NAME, span)),
                         ]);
                     }
                     TokenTree::Group(group) => {

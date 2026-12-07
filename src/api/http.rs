@@ -1,6 +1,10 @@
 #[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
-use std::{fs, sync::Arc};
+use std::os::unix::fs::OpenOptionsExt;
+use std::{
+    fs::{self, OpenOptions},
+    io::Write,
+    sync::Arc,
+};
 
 use anyhow::{Context, Result};
 use dirs::home_dir;
@@ -15,14 +19,12 @@ pub fn set_session_token(session_token: &str) -> Result<()> {
     let actester_dir = home_dir()?.join(".actester");
     let session_token_file_path = actester_dir.join("session_token");
     fs::create_dir_all(&actester_dir)?;
-    fs::write(&session_token_file_path, "")?;
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
     #[cfg(unix)]
-    {
-        let mut perm = fs::metadata(&session_token_file_path)?.permissions();
-        perm.set_mode(0o600);
-        fs::set_permissions(&session_token_file_path, perm)?;
-    }
-    fs::write(&session_token_file_path, session_token)?;
+    opts.mode(0o600);
+    opts.open(&session_token_file_path)?
+        .write_all(session_token.as_bytes())?;
 
     Ok(())
 }
