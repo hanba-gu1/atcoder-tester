@@ -11,8 +11,7 @@ use futures::future::try_join_all;
 use hooq::hooq;
 use serde::Deserialize;
 use tokio::{
-    io::AsyncWriteExt as _,
-    time::{Duration, Instant},
+    io::{AsyncReadExt, AsyncWriteExt as _}, time::{Duration, Instant},
 };
 
 use crate::{
@@ -120,6 +119,18 @@ async fn run_test(
 
     let start_time = Instant::now();
 
+    let mut child_stdout = child.stdout.take()?;
+    let mut child_stderr = child.stderr.take()?;
+
+    let read_stdout_handle = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        child_stdout.read_to_end(&mut buf).await.map(|_| buf)
+    });
+    let read_stderr_handle = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        child_stderr.read_to_end(&mut buf).await.map(|_| buf)
+    });
+
     let result = tokio::time::timeout(time_limit, async {
         if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
             && err.kind() != io::ErrorKind::BrokenPipe
@@ -139,7 +150,11 @@ async fn run_test(
         Err(_) => true,
     };
 
-    let output = child.wait_with_output().await?;
+    let output = Output {
+        status: child.wait().await?,
+        stdout: read_stdout_handle.await??,
+        stderr: read_stderr_handle.await??,
+    };
 
     Ok((is_timeout, output, exec_time))
 }
