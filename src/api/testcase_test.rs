@@ -211,7 +211,7 @@ pub fn display_test_result(testcase: &TestCase, result: &TestResult) {
     };
 
     let width = terminal_size::terminal_size()
-        .map(|(w, _)| (w.0 as usize / 2 * 2 - 1).min(127))
+        .map(|(w, _)| (w.0 as usize / 2 * 2).saturating_sub(1).min(127))
         .unwrap_or(127);
 
     eprintln!(
