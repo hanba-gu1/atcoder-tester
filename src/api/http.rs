@@ -15,7 +15,7 @@ pub fn set_session_token(session_token: &str) -> Result<()> {
     let actester_dir = home_dir()?.join(".actester");
     let session_token_file_path = actester_dir.join("session_token");
     fs::create_dir_all(&actester_dir)?;
-    fs::write("", session_token)?;
+    fs::write(&session_token_file_path, "")?;
     #[cfg(unix)]
     {
         let mut perm = fs::metadata(&session_token_file_path)?.permissions();
