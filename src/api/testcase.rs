@@ -9,7 +9,7 @@ use anyhow::{Context as _, Result, anyhow};
 use crossterm::style::Stylize as _;
 use futures::future::try_join_all;
 use hooq::hooq;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWriteExt as _},
     time::{Duration, Instant},
@@ -23,7 +23,7 @@ use crate::{
     ensure,
 };
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct TestCase {
     pub name: String,
     pub input: String,

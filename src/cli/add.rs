@@ -4,9 +4,9 @@ use crate::{
     api::{
         cargo_toml::{Bin, CargoToml, Package},
         config::{Config, Contest},
-        contest::make_testcases_yaml,
         http::{build_client, get_html},
         read_html::{get_contest_title, get_tasks, read_sample_testcases},
+        testcase::TestCase,
     },
     ensure,
 };
@@ -75,7 +75,17 @@ impl Add {
             ))?;
             let task_page_html = get_html(&client, task_page_url).await?;
             let (sample_inputs, sample_outputs) = read_sample_testcases(&task_page_html)?;
-            let yaml = make_testcases_yaml(&sample_inputs, &sample_outputs);
+            let sample_testcases: Vec<_> = sample_inputs
+                .into_iter()
+                .zip(sample_outputs)
+                .enumerate()
+                .map(|(i, (input, output))| TestCase {
+                    name: format!("sample{}", i + 1),
+                    input,
+                    output,
+                })
+                .collect();
+            let yaml = serde_yaml::to_string(&sample_testcases)?;
 
             bin.push(format!("{}.rs", task.alias), template_file_text.clone());
             testcases.push(format!("{}.yaml", task.alias), yaml);

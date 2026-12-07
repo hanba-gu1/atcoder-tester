@@ -1,4 +1,4 @@
-use std::{iter, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 
 use anyhow::{Context as _, Result};
 use hooq::hooq;
@@ -39,34 +39,6 @@ pub fn specify_task<'a>(contest_data: &'a Contest, task_number: &str) -> Result<
                 .contains(&task_number.to_lowercase())
         })
         .ok_or_else(|| user_error!("task does not exist"))
-}
-
-pub fn make_testcases_yaml(inputs: &[String], outputs: &[String]) -> String {
-    let indent = "  ";
-    let mut yaml = String::new();
-
-    for (i, (input, output)) in iter::zip(inputs, outputs).enumerate() {
-        let indented_input: String = input
-            .lines()
-            .map(|line| format!("{}{line}\n", indent.repeat(2)))
-            .collect();
-        let indented_output: String = output
-            .lines()
-            .map(|line| format!("{}{line}\n", indent.repeat(2)))
-            .collect();
-
-        yaml.push_str(&format!(
-            "\
-- name: sample{num}
-{indent}input: |
-{indented_input}\
-{indent}output: |
-{indented_output}",
-            num = i + 1,
-        ));
-    }
-
-    yaml
 }
 
 pub async fn submit_code(
