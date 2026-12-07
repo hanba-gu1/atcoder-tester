@@ -67,7 +67,10 @@ impl Fold for CrateLibsPathInserter {
             other => other,
         }
     }
-    fn fold_vis_restricted(&mut self, node: syn::VisRestricted) -> syn::VisRestricted {
+    fn fold_vis_restricted(&mut self, mut node: syn::VisRestricted) -> syn::VisRestricted {
+        if node.in_token.is_some() {
+            *node.path = self.fold_path(*node.path);
+        }
         node
     }
     fn fold_macro(&mut self, mut node: syn::Macro) -> syn::Macro {
