@@ -19,8 +19,7 @@ use crate::{
     api::{
         config::{Contest, Task},
         display::Window,
-    },
-    ensure,
+    }, ensure, fail,
 };
 
 #[derive(Debug, Deserialize)]
@@ -125,11 +124,25 @@ async fn run_test(
 
     let read_stdout_handle = tokio::spawn(async move {
         let mut buf = Vec::new();
-        child_stdout.read_to_end(&mut buf).await.map(|_| buf)
+        loop {
+            match child_stdout.read(&mut buf).await {
+                Ok(0) => return Ok(buf),
+                Ok(1_000_000_000..) => fail!("stdout buffer overflowed"),
+                Err(err) => return Err(err),
+                _ => (),
+            }
+        }
     });
     let read_stderr_handle = tokio::spawn(async move {
         let mut buf = Vec::new();
-        child_stderr.read_to_end(&mut buf).await.map(|_| buf)
+        loop {
+            match child_stderr.read(&mut buf).await {
+                Ok(0) => return Ok(buf),
+                Ok(1_000_000_000..) => fail!("stderr buffer overflowed"),
+                Err(err) => return Err(err),
+                _ => (),
+            }
+        }
     });
 
     let result = tokio::time::timeout(time_limit, async {
