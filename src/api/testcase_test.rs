@@ -11,8 +11,7 @@ use futures::future::try_join_all;
 use hooq::hooq;
 use serde::Deserialize;
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt as _},
-    time::{Duration, Instant},
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt as _}, time::{Duration, Instant},
 };
 
 use crate::{
@@ -105,6 +104,13 @@ fn is_correct_all(out: &[u8], correct: &str) -> bool {
             .all(|(out, correct)| is_correct(out, correct))
 }
 
+async fn read_limited<R: AsyncRead + Unpin>(mut r: R, limit: u64) -> Result<Vec<u8>> {
+    let mut buf = Vec::new();
+    (&mut r).take(limit).read_to_end(&mut buf).await?;
+    tokio::io::copy(&mut r, &mut tokio::io::sink()).await?;
+    Ok(buf)
+}
+
 #[hooq(anyhow)]
 async fn run_test(
     exec_file: &Path,
@@ -119,31 +125,9 @@ async fn run_test(
 
     let start_time = Instant::now();
 
-    let mut child_stdout = child.stdout.take()?;
-    let mut child_stderr = child.stderr.take()?;
-
-    let read_stdout_handle = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        loop {
-            match child_stdout.read(&mut buf).await {
-                Ok(0) => return Ok(buf),
-                Ok(1_000_000_000..) => fail!("stdout buffer overflowed"),
-                Err(err) => return Err(err),
-                _ => (),
-            }
-        }
-    });
-    let read_stderr_handle = tokio::spawn(async move {
-        let mut buf = Vec::new();
-        loop {
-            match child_stderr.read(&mut buf).await {
-                Ok(0) => return Ok(buf),
-                Ok(1_000_000_000..) => fail!("stderr buffer overflowed"),
-                Err(err) => return Err(err),
-                _ => (),
-            }
-        }
-    });
+    let read_output_limit = 5_000_000;
+    let read_stdout_handle = tokio::spawn(read_limited(child.stdout.take()?, read_output_limit));
+    let read_stderr_handle = tokio::spawn(read_limited(child.stderr.take()?, read_output_limit));
 
     let result = tokio::time::timeout(time_limit, async {
         if let Err(err) = child.stdin.take()?.write_all(input.as_ref()).await
