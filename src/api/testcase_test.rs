@@ -11,14 +11,16 @@ use futures::future::try_join_all;
 use hooq::hooq;
 use serde::Deserialize;
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt as _}, time::{Duration, Instant},
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt as _},
+    time::{Duration, Instant},
 };
 
 use crate::{
     api::{
         config::{Contest, Task},
         display::Window,
-    }, ensure, fail,
+    },
+    ensure,
 };
 
 #[derive(Debug, Deserialize)]
