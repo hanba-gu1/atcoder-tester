@@ -25,7 +25,7 @@ fn copy_text(copy_str: &str) -> Result<()> {
         };
 
         let mut child = Command::new(std::env::current_exe()?)
-            .arg("__deamonize_clipboard")
+            .arg("__daemonize_clipboard")
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -34,7 +34,7 @@ fn copy_text(copy_str: &str) -> Result<()> {
         child
             .stdin
             .take()
-            .context("failed to open clipboard deamon stdin")?
+            .context("failed to open clipboard daemon stdin")?
             .write_all(copy_str.as_bytes())?;
     }
 
