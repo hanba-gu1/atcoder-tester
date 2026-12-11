@@ -28,7 +28,7 @@ impl Window {
 
         if content_lines.len() > max_lines {
             let more = content_lines.len() - max_lines;
-            content_lines.resize_with(max_lines, || unreachable!());
+            content_lines.truncate(max_lines);
             content_lines.push(format!("... (more {more} lines)"));
         }
 
