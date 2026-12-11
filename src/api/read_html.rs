@@ -1,6 +1,6 @@
 use anyhow::Result;
 use hooq::hooq;
-use scraper::Html;
+use scraper::{Element, ElementRef, Html};
 
 use crate::api::config::Task;
 
@@ -50,8 +50,16 @@ pub fn get_tasks(html: &Html) -> Result<Vec<Task>> {
     Ok(tasks)
 }
 
+pub fn divide_page_by_task(html: &Html) -> Vec<ElementRef<'_>> {
+    let h2_selector = lazy_selector!(".h2");
+
+    html.select(h2_selector)
+        .filter_map(|h2| h2.parent_element())
+        .collect()
+}
+
 #[hooq(anyhow)]
-pub fn read_sample_testcases(html: &Html) -> Result<(Vec<String>, Vec<String>)> {
+pub fn read_sample_testcases(elem: ElementRef<'_>) -> Result<(Vec<String>, Vec<String>)> {
     let mut sample_inputs = Vec::new();
     let mut sample_outputs = Vec::new();
 
@@ -59,7 +67,7 @@ pub fn read_sample_testcases(html: &Html) -> Result<(Vec<String>, Vec<String>)> 
     let h3_selector = lazy_selector!("h3");
     let pre_selector = lazy_selector!("pre");
 
-    for section_elem in html.select(section_selector) {
+    for section_elem in elem.select(section_selector) {
         let Some(h3_elem) = section_elem.select(h3_selector).next() else {
             continue;
         };
@@ -80,6 +88,10 @@ pub fn read_sample_testcases(html: &Html) -> Result<(Vec<String>, Vec<String>)> 
 
     Ok((sample_inputs, sample_outputs))
 }
+
+// pub fn read_all_tasks_sample_testcases(html: &Html) -> {
+
+// }
 
 #[hooq(anyhow)]
 pub async fn get_csrf_token(html: &Html) -> Result<String> {

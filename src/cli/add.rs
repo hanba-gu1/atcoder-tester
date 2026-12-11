@@ -1,11 +1,11 @@
-use std::{env::current_dir, time::Duration};
+use std::env::current_dir;
 
 use crate::{
     api::{
         cargo_toml::{Bin, CargoToml, Package},
         config::{Config, Contest},
         http::{build_client, get_html},
-        read_html::{get_contest_title, get_tasks, read_sample_testcases},
+        read_html::{divide_page_by_task, get_contest_title, get_tasks, read_sample_testcases},
         testcase::TestCase,
     },
     ensure,
@@ -55,6 +55,14 @@ impl Add {
         .unwrap();
         let tasks_page_html = get_html(&client, tasks_page_url).await?;
 
+        let tasks_print_page_url = Url::parse(&format!(
+            "https://atcoder.jp/contests/{}/tasks_print?lang=ja",
+            self.contest
+        ))
+        .unwrap();
+        let task_print_page = get_html(&client, tasks_print_page_url).await?;
+        let task_pages = divide_page_by_task(&task_print_page);
+
         let contest_title = get_contest_title(&tasks_page_html)?;
         let tasks = get_tasks(&tasks_page_html)?;
 
@@ -64,17 +72,8 @@ impl Add {
         let mut bin = DirChildren::new();
         let mut testcases = DirChildren::new();
         let mut cargo_toml_bin = Vec::new();
-        for task in &tasks {
-            let wait_time = tokio::time::Instant::now() + Duration::from_millis(500);
-            eprintln!("loading task `{}`", task.title);
-
-            let task_page_url = Url::parse(&format!(
-                "https://atcoder.jp/contests/{contest}/tasks/{task}?lang=ja",
-                contest = self.contest,
-                task = task.name,
-            ))?;
-            let task_page_html = get_html(&client, task_page_url).await?;
-            let (sample_inputs, sample_outputs) = read_sample_testcases(&task_page_html)?;
+        for (task, page) in tasks.iter().zip(task_pages) {
+            let (sample_inputs, sample_outputs) = read_sample_testcases(page)?;
             let sample_testcases: Vec<_> = sample_inputs
                 .into_iter()
                 .zip(sample_outputs)
@@ -93,8 +92,6 @@ impl Add {
                 name: task.name.clone(),
                 path: format!("src/bin/{}.rs", task.alias),
             });
-
-            tokio::time::sleep_until(wait_time).await;
         }
 
         let cargo_toml = CargoToml {
