@@ -84,7 +84,7 @@ impl Add {
                     output,
                 })
                 .collect();
-            let yaml = serde_yaml::to_string(&sample_testcases)?;
+            let yaml = serde_saphyr::to_string(&sample_testcases)?;
 
             bin.push(format!("{}.rs", task.alias), template_file_text.clone());
             testcases.push(format!("{}.yaml", task.alias), yaml);

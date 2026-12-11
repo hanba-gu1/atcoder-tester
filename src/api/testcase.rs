@@ -50,7 +50,7 @@ pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> R
 pub fn get_testcases(contest_dir: &Path, alias: &str) -> Result<Vec<TestCase>> {
     let testcase_file = contest_dir.join(format!("testcases/{alias}.yaml"));
     let testcase_file = File::open(testcase_file)?;
-    let testcases: Vec<TestCase> = serde_yaml::from_reader(testcase_file)?;
+    let testcases: Vec<TestCase> = serde_saphyr::from_reader(testcase_file)?;
     Ok(testcases)
 }
 
