@@ -6,7 +6,7 @@ use hooq::hooq;
 use crate::{
     api::{
         config::{Config, Contest},
-        contest::{search_contest_dir, specify_task},
+        contest::{resolve_contest_dir, specify_task},
     },
     ensure, fail,
 };
@@ -23,7 +23,7 @@ impl Open {
     pub fn open(&self) -> Result<()> {
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
-        let contest_dir = search_contest_dir(&root_dir, &self.contest, &current_dir)?;
+        let contest_dir = resolve_contest_dir(&root_dir, self.contest.as_deref(), &current_dir)?;
         let contest_data = Contest::read(&contest_dir)?;
 
         let task = specify_task(&contest_data, &self.task)?;

@@ -14,9 +14,9 @@ use crate::{
     ensure, fail, user_error,
 };
 
-pub fn search_contest_dir<'a>(
+pub fn resolve_contest_dir<'a>(
     root_dir: &Path,
-    contest_name: &Option<String>,
+    contest_name: Option<&str>,
     current_dir: &'a Path,
 ) -> Result<Cow<'a, Path>> {
     if let Some(contest_name) = contest_name {

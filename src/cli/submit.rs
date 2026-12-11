@@ -7,7 +7,7 @@ use hooq::hooq;
 use crate::{
     api::{
         config::{Config, Contest},
-        contest::{search_contest_dir, specify_task, submit_code},
+        contest::{resolve_contest_dir, specify_task, submit_code},
         expand_files::expand_files,
         http::build_client,
         testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
@@ -32,7 +32,7 @@ impl Submit {
         let client = build_client()?;
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
-        let contest_dir = search_contest_dir(&root_dir, &self.contest, &current_dir)?;
+        let contest_dir = resolve_contest_dir(&root_dir, self.contest.as_deref(), &current_dir)?;
         let contest_data = Contest::read(&contest_dir)?;
 
         let task = specify_task(&contest_data, &self.task)?;
