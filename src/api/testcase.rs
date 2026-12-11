@@ -219,21 +219,22 @@ pub fn display_test_result(testcase: &TestCase, result: &TestResult) {
         exec_time = result.exec_time.as_millis(),
     );
     let stdin_window = Window::new("Standard Input", &testcase.input);
+    let max_lines = 50;
     if result.output.stderr.is_empty() {
-        stdin_window.print(width);
+        stdin_window.print(width, max_lines);
     } else {
         let stderr_window = Window::new(
             "Standard Error",
             String::from_utf8_lossy(&result.output.stderr),
         );
-        Window::horizontal_print(&[stdin_window, stderr_window], width);
+        Window::horizontal_print(&[stdin_window, stderr_window], width, max_lines);
     }
     let expected_window = Window::new("Expected Output", &testcase.output);
     let stdout_window = Window::new(
         "Standard Output",
         String::from_utf8_lossy(&result.output.stdout),
     );
-    Window::horizontal_print(&[expected_window, stdout_window], width);
+    Window::horizontal_print(&[expected_window, stdout_window], width, max_lines);
 }
 
 pub fn display_all_test_results(samples: &[TestCase], results: &[TestResult]) {

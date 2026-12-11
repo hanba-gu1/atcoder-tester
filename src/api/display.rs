@@ -13,7 +13,7 @@ impl Window {
             content: content.to_string(),
         }
     }
-    fn content_lines(&self, width: usize) -> Vec<String> {
+    fn content_lines(&self, width: usize, max_lines: usize) -> Vec<String> {
         let mut content_lines = Vec::new();
         for line in self.content.lines() {
             let mut temp_line = String::new();
@@ -25,6 +25,13 @@ impl Window {
             }
             content_lines.push(temp_line);
         }
+
+        if content_lines.len() > max_lines {
+            let more = content_lines.len() - max_lines;
+            content_lines.resize_with(max_lines, || unreachable!());
+            content_lines.push(format!("... (more {more} lines)"));
+        }
+
         content_lines
     }
     fn window_lines(
@@ -61,22 +68,22 @@ impl Window {
         );
         window_lines
     }
-    pub fn print(&self, width: usize) {
-        let content_lines = self.content_lines(width);
+    pub fn print(&self, width: usize, max_lines: usize) {
+        let content_lines = self.content_lines(width, max_lines);
         let window_lines =
             Self::window_lines(&self.title, &content_lines, content_lines.len() + 2, width);
         for line in window_lines {
             eprintln!("{line}");
         }
     }
-    pub fn horizontal_print(windows: &[Self], width: usize) {
+    pub fn horizontal_print(windows: &[Self], width: usize, max_lines: usize) {
         if windows.is_empty() {
             return;
         }
         let single_width = (width + 1) / windows.len() - 1;
         let lines: Vec<_> = windows
             .iter()
-            .map(|window| (&window.title, window.content_lines(single_width)))
+            .map(|window| (&window.title, window.content_lines(single_width, max_lines)))
             .collect();
         let height = lines.iter().map(|l| l.1.len()).max().unwrap() + 2;
         let window_lines: Vec<_> = lines
