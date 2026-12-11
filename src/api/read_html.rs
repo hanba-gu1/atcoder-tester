@@ -63,11 +63,11 @@ pub fn read_sample_testcases(elem: ElementRef<'_>) -> Result<(Vec<String>, Vec<S
     let mut sample_inputs = Vec::new();
     let mut sample_outputs = Vec::new();
 
-    let section_selector = lazy_selector!("section");
+    let sample_section_selector = lazy_selector!("section,.part");
     let h3_selector = lazy_selector!("h3");
     let pre_selector = lazy_selector!("pre");
 
-    for section_elem in elem.select(section_selector) {
+    for section_elem in elem.select(sample_section_selector) {
         let Some(h3_elem) = section_elem.select(h3_selector).next() else {
             continue;
         };
