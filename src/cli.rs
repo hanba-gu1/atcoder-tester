@@ -53,7 +53,7 @@ pub enum SubCommands {
     #[cfg(target_os = "linux")]
     #[command(name = "__daemonize_clipboard")]
     #[clap(hide = true)]
-    DemonizeClipboard,
+    DaemonizeClipboard,
 }
 
 #[hooq(anyhow)]
