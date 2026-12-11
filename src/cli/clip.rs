@@ -16,6 +16,22 @@ use crate::{
     fail,
 };
 
+fn copy_text(copy_str: &str) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    std::process::Command::new(std::env::current_exe()?)
+        .args(["__demonize_clipboard", copy_str])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .current_dir("/")
+        .spawn()?;
+
+    #[cfg(not(target_os = "linux"))]
+    Clipboard::new()?.set_text(copy_str)?;
+
+    Ok(())
+}
+
 #[derive(Debug, clap::Args)]
 pub struct Clip {
     task: String,
@@ -27,11 +43,14 @@ pub struct Clip {
     no_build: bool,
 }
 
+#[derive(Debug, clap::Args)]
+pub struct DemonizeClipboard {
+    copy_str: String,
+}
+
 #[hooq(anyhow)]
 impl Clip {
     pub async fn clip(&self) -> Result<()> {
-        let mut clipboard = Clipboard::new()?;
-
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
         let contest_dir = self
@@ -54,7 +73,7 @@ impl Clip {
                 display_all_test_results(&testcases, &results);
                 let all_ac = results.iter().all(|result| result.status.is_ac());
                 if !all_ac {
-                    clipboard.set_text("")?;
+                    copy_text("")?;
                     fail!("Some testcases were not passed.");
                 }
             } else {
@@ -67,13 +86,19 @@ impl Clip {
             &root_dir.join(&config.libs.path),
         )?;
 
-        #[cfg(target_os = "linux")]
-        clipboard.set().wait().text(&result_file)?;
-        #[cfg(not(target_os = "linux"))]
-        clipboard.set_text(&result_file)?;
+        copy_text(&result_file)?;
 
         eprintln!("Copied!");
 
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl DemonizeClipboard {
+    pub fn copy_and_wait(&self) -> Result<()> {
+        let mut clipboard = Clipboard::new()?;
+        clipboard.set().wait().text(&self.copy_str)?;
         Ok(())
     }
 }

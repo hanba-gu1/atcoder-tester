@@ -10,7 +10,7 @@ use anyhow::Result;
 use hooq::hooq;
 
 use add::Add;
-use clip::Clip;
+use clip::{Clip, DemonizeClipboard};
 use init::Init;
 use login::login;
 use open::Open;
@@ -46,6 +46,11 @@ pub enum SubCommands {
     /// Open source code
     #[clap(alias = "o")]
     Open(Open),
+
+    #[cfg(target_os = "linux")]
+    #[command(name = "__demonize_clipboard")]
+    #[clap(hide = true)]
+    DemonizeClipboard(DemonizeClipboard),
 }
 
 #[hooq(anyhow)]
@@ -61,6 +66,9 @@ impl SubCommands {
             Submit(submit) => submit.submit().await?,
             Clip(clip) => clip.clip().await?,
             Open(open) => open.open()?,
+
+            #[cfg(target_os = "linux")]
+            DemonizeClipboard(demonize) => demonize.copy_and_wait()?,
         }
 
         Ok(())
