@@ -1,4 +1,4 @@
-use std::{path::Path, time::Duration};
+use std::{borrow::Cow, path::Path, time::Duration};
 
 use anyhow::{Context as _, Result};
 use hooq::hooq;
@@ -14,19 +14,27 @@ use crate::{
     ensure, fail, user_error,
 };
 
-pub fn search_contest_dir(dir: &Path) -> Result<&Path> {
-    let mut ret_dir = dir;
-    while !ret_dir.join(CONTEST_DATA_FILE_NAME).exists() {
-        if let Some(temp) = ret_dir.parent() {
-            ret_dir = temp;
-        } else {
-            fail!(
-                "could not find `{CONTEST_DATA_FILE_NAME}` in `{}` or any parent directory",
-                dir.display(),
-            )
+pub fn search_contest_dir<'a>(
+    root_dir: &Path,
+    contest_name: &Option<String>,
+    current_dir: &'a Path,
+) -> Result<Cow<'a, Path>> {
+    if let Some(contest_name) = contest_name {
+        Ok(Cow::from(root_dir.join(contest_name)))
+    } else {
+        let mut ret_dir = current_dir;
+        while !ret_dir.join(CONTEST_DATA_FILE_NAME).exists() {
+            if let Some(temp) = ret_dir.parent() {
+                ret_dir = temp;
+            } else {
+                fail!(
+                    "could not find `{CONTEST_DATA_FILE_NAME}` in `{}` or any parent directory",
+                    current_dir.display(),
+                )
+            }
         }
+        Ok(Cow::from(ret_dir))
     }
-    Ok(ret_dir)
 }
 
 #[hooq(anyhow)]

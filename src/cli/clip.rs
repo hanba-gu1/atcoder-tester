@@ -1,4 +1,4 @@
-use std::{env::current_dir, path::Path};
+use std::env::current_dir;
 
 use anyhow::Result;
 use arboard::Clipboard;
@@ -53,11 +53,7 @@ impl Clip {
     pub async fn clip(&self) -> Result<()> {
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
-        let contest_dir = self
-            .contest
-            .as_ref()
-            .map(|contest| Ok(root_dir.join(contest)))
-            .unwrap_or_else(|| search_contest_dir(&current_dir).map(Path::to_path_buf))?;
+        let contest_dir = search_contest_dir(&root_dir, &self.contest, &current_dir)?;
         let contest_data = Contest::read(&contest_dir)?;
 
         let task = specify_task(&contest_data, &self.task)?;
