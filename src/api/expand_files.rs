@@ -1,9 +1,11 @@
+mod add_use_macro;
 mod debug_cfgs_remove;
+mod insert_crate_libs_path;
 
 use std::{fs, path::Path};
 
 use anyhow::{Result, anyhow};
-use syn::visit_mut::VisitMut;
+use syn::{fold::Fold, visit::Visit, visit_mut::VisitMut};
 use syn_file_expand::read_full_crate_source_code;
 
 pub fn expand_files(main_crate: &Path, library_crate: &Path) -> Result<String> {
@@ -13,14 +15,22 @@ pub fn expand_files(main_crate: &Path, library_crate: &Path) -> Result<String> {
         .map_err(|err| anyhow!("{err}"))?;
 
     debug_cfgs_remove::DebugCfgsRemover.visit_file_mut(&mut libs_file);
+    let libs_file = insert_crate_libs_path::CrateLibsPathInserter.fold_file(libs_file);
+    let mut exported_macros_collector = add_use_macro::ExportedMacrosCollector::new();
+    exported_macros_collector.visit_file(&libs_file);
+    let macros = exported_macros_collector.macros;
 
-    let syn::File { attrs, items, .. } = libs_file;
+    let syn::File { attrs, items, .. } = &libs_file;
 
     let libs_file: syn::File = syn::parse_quote! {
         #[allow(unused)]
         mod libs {
             #(#attrs)*
             #(#items)*
+
+            pub use crate::{
+                #(#macros),*
+            };
         }
     };
 

@@ -1,19 +1,16 @@
-use std::io::{self, Write};
-
 use anyhow::Result;
+use dialoguer::Password;
 use hooq::hooq;
 
 use crate::api::http::set_session_token;
 
 #[hooq(anyhow)]
 pub fn login() -> Result<()> {
-    print!("enter REVEL_SESSION value: ");
-    io::stdout().flush()?;
+    let session_token = Password::new()
+        .with_prompt("Enter your REVEL_SESSION cookie")
+        .interact()?;
 
-    let mut buffer = String::new();
-    io::stdin().read_line(&mut buffer)?;
-
-    set_session_token(&buffer)?;
+    set_session_token(&session_token)?;
 
     Ok(())
 }

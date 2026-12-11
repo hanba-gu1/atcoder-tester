@@ -6,10 +6,11 @@ mod open;
 mod submit;
 mod test;
 
-use add::Add;
 use anyhow::Result;
-use clip::Clip;
 use hooq::hooq;
+
+use add::Add;
+use clip::Clip;
 use init::Init;
 use login::login;
 use open::Open;
@@ -24,22 +25,25 @@ pub struct Cli {
 
 #[derive(Debug, clap::Subcommand)]
 pub enum SubCommands {
-    /// enter your session token to login
+    /// Enter your session token to login
+    #[clap(alias = "l")]
     Login,
-    /// initialize directory
+    /// Initialize directory
+    #[clap(alias = "i")]
     Init(Init),
-    /// add contest and download sample test case
+    /// Add contest and download sample test case
+    #[clap(alias = "a")]
     Add(Add),
-    /// test sample case
+    /// Test testcase
     #[clap(alias = "t")]
     Test(Test),
-    /// submit code
+    /// Submit code
     #[clap(alias = "s")]
     Submit(Submit),
-    /// copy in clipboard
+    /// Copy to clipboard
     #[clap(alias = "c")]
     Clip(Clip),
-    /// open source code
+    /// Open source code
     #[clap(alias = "o")]
     Open(Open),
 }
@@ -53,9 +57,9 @@ impl SubCommands {
             Login => login()?,
             Init(init) => init.init()?,
             Add(add) => add.add().await?,
-            Test(test) => test.test()?,
+            Test(test) => test.test().await?,
             Submit(submit) => submit.submit().await?,
-            Clip(clip) => clip.clip()?,
+            Clip(clip) => clip.clip().await?,
             Open(open) => open.open()?,
         }
 

@@ -1,6 +1,10 @@
-#[cfg(target_os = "linux")]
-use std::os::unix::fs::PermissionsExt;
-use std::{fs, sync::Arc};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
+use std::{
+    fs::{self, OpenOptions},
+    io::Write,
+    sync::Arc,
+};
 
 use anyhow::{Context, Result};
 use dirs::home_dir;
@@ -8,18 +12,19 @@ use hooq::hooq;
 use reqwest::{Client, IntoUrl, Url, cookie::Jar};
 use scraper::Html;
 
+use crate::user_error;
+
 #[hooq(anyhow)]
 pub fn set_session_token(session_token: &str) -> Result<()> {
     let actester_dir = home_dir()?.join(".actester");
     let session_token_file_path = actester_dir.join("session_token");
     fs::create_dir_all(&actester_dir)?;
-    fs::write(&session_token_file_path, session_token)?;
-    #[cfg(target_os = "linux")]
-    {
-        let mut perm = fs::metadata(&session_token_file_path)?.permissions();
-        perm.set_mode(0o600);
-        fs::set_permissions(&session_token_file_path, perm)?;
-    }
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    opts.open(&session_token_file_path)?
+        .write_all(session_token.as_bytes())?;
 
     Ok(())
 }
@@ -36,6 +41,7 @@ fn read_session_token() -> Result<Option<String>> {
     Ok(session_token)
 }
 
+#[hooq(anyhow)]
 pub fn build_client() -> Result<Client> {
     let cookies = Arc::new(Jar::default());
 
@@ -49,8 +55,14 @@ pub fn build_client() -> Result<Client> {
     Ok(client)
 }
 
+#[hooq(anyhow)]
 pub async fn get_html(client: &Client, url: impl IntoUrl) -> Result<Html> {
-    let response = client.get(url).send().await?;
+    let response = client
+        .get(url)
+        .send()
+        .await?
+        .error_for_status()
+        .map_err(|err| user_error!("{err}"))?;
 
     let document = response.text().await?;
 

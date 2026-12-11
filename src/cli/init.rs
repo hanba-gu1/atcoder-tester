@@ -1,13 +1,38 @@
-use anyhow::{Result, ensure};
-use hooq::hooq;
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
-use crate::api::config::CONFIG_FILE_NAME;
+use anyhow::Result;
+use dir_structure::traits::sync::DirStructureItem;
+use hooq::hooq;
+
+use crate::{api::config::CONFIG_FILE_NAME, ensure};
 
 #[derive(Debug, clap::Args)]
 pub struct Init {
     #[arg(default_value = ".")]
     dest: PathBuf,
+}
+
+#[derive(dir_structure::DirStructure)]
+struct AcTesterDir {
+    #[dir_structure(path = "actester.toml")]
+    config: String,
+    #[dir_structure(path = ".gitignore")]
+    gitignore: String,
+
+    #[dir_structure(path = "Cargo.toml")]
+    workspace_cargo_toml: String,
+    #[dir_structure(path = ".cargo/config.toml")]
+    cargo_config: String,
+
+    #[dir_structure(path = "libs/Cargo.toml")]
+    libs_cargo_toml: String,
+    #[dir_structure(path = "libs/src/lib.rs")]
+    libs_lib: String,
+
+    #[dir_structure(path = "template/Cargo.toml")]
+    template_cargo_toml: String,
+    #[dir_structure(path = "template/src/main.rs")]
+    template_main: String,
 }
 
 #[hooq(anyhow)]
@@ -17,47 +42,23 @@ impl Init {
 
         ensure!(
             !config_file_path.exists(),
-            format!("`{CONFIG_FILE_NAME}` already exists")
+            "`{CONFIG_FILE_NAME}` already exists",
         );
 
-        fs::write(
-            self.dest.join(".gitignore"),
-            include_bytes!("assets/gitignore"),
-        )?;
-        fs::write(&config_file_path, include_bytes!("assets/actester.toml"))?;
-        fs::write(
-            self.dest.join("Cargo.toml"),
-            include_bytes!("assets/workspace-Cargo.toml"),
-        )?;
+        let actester_dir = AcTesterDir {
+            config: include_str!("assets/actester.toml").to_string(),
+            gitignore: include_str!("assets/gitignore").to_string(),
 
-        let cargo_dir = self.dest.join(".cargo/");
-        fs::create_dir_all(&cargo_dir)?;
-        fs::write(
-            cargo_dir.join("config.toml"),
-            include_bytes!("assets/cargo-config.toml"),
-        )?;
+            workspace_cargo_toml: include_str!("assets/workspace-Cargo.toml").to_string(),
+            cargo_config: include_str!("assets/cargo-config.toml").to_string(),
 
-        let libs_dir = self.dest.join("libs/");
-        fs::create_dir_all(libs_dir.join("src"))?;
-        fs::write(
-            libs_dir.join("src/lib.rs"),
-            include_bytes!("assets/libs-lib.rs"),
-        )?;
-        fs::write(
-            libs_dir.join("Cargo.toml"),
-            include_bytes!("assets/libs-Cargo.toml"),
-        )?;
+            libs_cargo_toml: include_str!("assets/libs-Cargo.toml").to_string(),
+            libs_lib: include_str!("assets/libs-lib.rs").to_string(),
 
-        let template_dir = self.dest.join("template/");
-        fs::create_dir_all(template_dir.join("src"))?;
-        fs::write(
-            template_dir.join("src/main.rs"),
-            include_bytes!("assets/template-main.rs"),
-        )?;
-        fs::write(
-            template_dir.join("Cargo.toml"),
-            include_bytes!("assets/template-Cargo.toml"),
-        )?;
+            template_cargo_toml: include_str!("assets/template-Cargo.toml").to_string(),
+            template_main: include_str!("assets/template-main.rs").to_string(),
+        };
+        actester_dir.write(&self.dest)?;
 
         Ok(())
     }
