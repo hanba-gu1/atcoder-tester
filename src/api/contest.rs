@@ -92,12 +92,16 @@ pub async fn submit_code(
         )
         .body(request_body)
         .send()
-        .await?;
+        .await?
+        .error_for_status()
+        .context("failed to submit")?;
 
     ensure!(
-        response.status().is_success(),
-        "failed to submit with status {}",
-        response.status(),
+        response
+            .url()
+            .path()
+            .starts_with(&format!("/contests/{contest_name}/submissions/me")),
+        "failed to submit",
     );
 
     Ok(())
