@@ -42,7 +42,7 @@ impl Open {
 
         let status = Command::new(command).args(args).status()?;
 
-        ensure!(status.success(), "failed to open file ({status})",);
+        ensure!(status.success(), "failed to open file ({status})");
 
         Ok(())
     }
