@@ -15,14 +15,14 @@ use crate::{
 };
 
 fn copy_text(copy_str: &str) -> Result<()> {
-    let mut _clipboard = Clipboard::new()?;
-
     #[cfg(target_os = "linux")]
     {
         use std::{
             io::Write,
             process::{Command, Stdio},
         };
+
+        let _ = Clipboard::new()?;
 
         let mut child = Command::new(std::env::current_exe()?)
             .arg("__daemonize_clipboard")
@@ -39,7 +39,7 @@ fn copy_text(copy_str: &str) -> Result<()> {
     }
 
     #[cfg(not(target_os = "linux"))]
-    _clipboard.set_text(copy_str)?;
+    Clipboard::new()?.set_text(copy_str)?;
 
     Ok(())
 }
