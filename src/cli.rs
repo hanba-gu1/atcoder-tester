@@ -71,7 +71,7 @@ impl SubCommands {
             Open(open) => open.open()?,
 
             #[cfg(target_os = "linux")]
-            DemonizeClipboard => copy_and_wait()?,
+            DaemonizeClipboard => copy_and_wait()?,
         }
 
         Ok(())
