@@ -66,6 +66,11 @@ impl Add {
         let contest_title = get_contest_title(&tasks_page_html)?;
         let tasks = get_tasks(&tasks_page_html)?;
 
+        ensure!(
+            task_pages.len() == tasks.len(),
+            "number of task pages and tasks table did not match"
+        );
+
         let template_file_path = root_dir.join(&config.template.path);
         let template_file_text = fs::read_to_string(&template_file_path).await?;
 
