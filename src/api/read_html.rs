@@ -89,10 +89,6 @@ pub fn read_sample_testcases(elem: ElementRef<'_>) -> Result<(Vec<String>, Vec<S
     Ok((sample_inputs, sample_outputs))
 }
 
-// pub fn read_all_tasks_sample_testcases(html: &Html) -> {
-
-// }
-
 #[hooq(anyhow)]
 pub async fn get_csrf_token(html: &Html) -> Result<String> {
     let csrf_selector = lazy_selector!("input[name=csrf_token]");
