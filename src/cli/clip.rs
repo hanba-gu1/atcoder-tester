@@ -1,9 +1,10 @@
-use std::{env::current_dir, path::Path, time::Duration};
+use std::{env::current_dir, path::Path};
 
 use anyhow::Result;
 use arboard::Clipboard;
+#[cfg(target_os = "linux")]
+use arboard::SetExtLinux;
 use hooq::hooq;
-use tokio::time::sleep;
 
 use crate::{
     api::{
@@ -65,10 +66,13 @@ impl Clip {
             &task.source_path(&contest_dir),
             &root_dir.join(&config.libs.path),
         )?;
-        clipboard.set_text(&result_file)?;
-        eprintln!("Copied!");
 
-        sleep(Duration::from_millis(200)).await;
+        #[cfg(target_os = "linux")]
+        clipboard.set().wait().text(&result_file)?;
+        #[cfg(not(target_os = "linux"))]
+        clipboard.set_text(&result_file)?;
+
+        eprintln!("Copied!");
 
         Ok(())
     }
