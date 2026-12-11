@@ -20,7 +20,7 @@ pub fn search_contest_dir<'a>(
     current_dir: &'a Path,
 ) -> Result<Cow<'a, Path>> {
     if let Some(contest_name) = contest_name {
-        Ok(Cow::from(root_dir.join(contest_name)))
+        Ok(root_dir.join(contest_name).into())
     } else {
         let mut ret_dir = current_dir;
         while !ret_dir.join(CONTEST_DATA_FILE_NAME).exists() {
@@ -33,7 +33,7 @@ pub fn search_contest_dir<'a>(
                 )
             }
         }
-        Ok(Cow::from(ret_dir))
+        Ok(ret_dir.into())
     }
 }
 
