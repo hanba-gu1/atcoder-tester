@@ -32,7 +32,7 @@ pub struct TestCase {
 
 #[hooq(anyhow)]
 pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<()> {
-    let build_output = process::Command::new("cargo")
+    let build_status = process::Command::new("cargo")
         .args([
             "build",
             "--package",
@@ -41,9 +41,8 @@ pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> R
             &task.name,
         ])
         .current_dir(root_dir)
-        .stderr(Stdio::inherit())
-        .output()?;
-    ensure!(build_output.status.success(), "failed to build");
+        .status()?;
+    ensure!(build_status.success(), "failed to build ({build_status})");
     Ok(())
 }
 
