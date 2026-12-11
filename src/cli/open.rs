@@ -28,25 +28,21 @@ impl Open {
 
         let task = specify_task(&contest_data, &self.task)?;
 
+        let source_path = task.source_path(&contest_dir);
+        let source_path = source_path.to_string_lossy();
         let command: Vec<_> = config
             .open
             .command
             .iter()
-            .map(|command| {
-                command.replace("$file", &task.source_path(&contest_dir).to_string_lossy())
-            })
+            .map(|arg| arg.replace("$file", &source_path))
             .collect();
         let [command, args @ ..] = &command[..] else {
             fail!("open command is empty")
         };
 
-        let output = Command::new(command).args(args).output()?;
+        let status = Command::new(command).args(args).status()?;
 
-        ensure!(
-            output.status.success(),
-            "failed to open file\nstderr: {}",
-            String::from_utf8_lossy(&output.stderr),
-        );
+        ensure!(status.success(), "failed to open file ({status})",);
 
         Ok(())
     }
