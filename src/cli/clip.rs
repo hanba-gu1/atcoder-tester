@@ -2,8 +2,6 @@ use std::env::current_dir;
 
 use anyhow::Result;
 use arboard::Clipboard;
-#[cfg(target_os = "linux")]
-use arboard::SetExtLinux;
 use hooq::hooq;
 
 use crate::{
@@ -17,17 +15,31 @@ use crate::{
 };
 
 fn copy_text(copy_str: &str) -> Result<()> {
+    let mut _clipboard = Clipboard::new()?;
+
     #[cfg(target_os = "linux")]
-    std::process::Command::new(std::env::current_exe()?)
-        .args(["__demonize_clipboard", copy_str])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .current_dir("/")
-        .spawn()?;
+    {
+        use std::{
+            io::Write,
+            process::{Command, Stdio},
+        };
+
+        let mut child = Command::new(std::env::current_exe()?)
+            .arg("__deamonize_clipboard")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .current_dir("/")
+            .spawn()?;
+        child
+            .stdin
+            .take()
+            .context("failed to open clipboard deamon stdin")?
+            .write_all(copy_str.as_bytes())?;
+    }
 
     #[cfg(not(target_os = "linux"))]
-    Clipboard::new()?.set_text(copy_str)?;
+    _clipboard.set_text(copy_str)?;
 
     Ok(())
 }
@@ -91,10 +103,15 @@ impl Clip {
 }
 
 #[cfg(target_os = "linux")]
-impl DemonizeClipboard {
-    pub fn copy_and_wait(&self) -> Result<()> {
-        let mut clipboard = Clipboard::new()?;
-        clipboard.set().wait().text(&self.copy_str)?;
-        Ok(())
-    }
+pub fn copy_and_wait() -> Result<()> {
+    use std::io::Read;
+
+    use arboard::SetExtLinux;
+
+    let mut copy_text = String::new();
+    std::io::stdin().read_to_string(&mut copy_text)?;
+
+    let mut clipboard = Clipboard::new()?;
+    clipboard.set().wait().text(copy_text)?;
+    Ok(())
 }

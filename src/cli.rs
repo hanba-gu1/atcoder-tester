@@ -10,12 +10,15 @@ use anyhow::Result;
 use hooq::hooq;
 
 use add::Add;
-use clip::{Clip, DemonizeClipboard};
+use clip::Clip;
 use init::Init;
 use login::login;
 use open::Open;
 use submit::Submit;
 use test::Test;
+
+#[cfg(target_os = "linux")]
+use clip::copy_and_wait;
 
 #[derive(Debug, clap::Parser)]
 pub struct Cli {
@@ -48,9 +51,9 @@ pub enum SubCommands {
     Open(Open),
 
     #[cfg(target_os = "linux")]
-    #[command(name = "__demonize_clipboard")]
+    #[command(name = "__deamonize_clipboard")]
     #[clap(hide = true)]
-    DemonizeClipboard(DemonizeClipboard),
+    DemonizeClipboard,
 }
 
 #[hooq(anyhow)]
@@ -68,7 +71,7 @@ impl SubCommands {
             Open(open) => open.open()?,
 
             #[cfg(target_os = "linux")]
-            DemonizeClipboard(demonize) => demonize.copy_and_wait()?,
+            DemonizeClipboard => copy_and_wait()?,
         }
 
         Ok(())
