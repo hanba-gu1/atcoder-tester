@@ -8,7 +8,7 @@ use reqwest::{Client, Url};
 use crate::{
     api::{
         config::{CONTEST_DATA_FILE_NAME, Config, Contest, Task},
-        http::get_html,
+        http::get_html_with_final_url,
         read_html::get_csrf_token,
     },
     ensure, fail, user_error,
@@ -60,9 +60,10 @@ pub async fn submit_code(
         "https://atcoder.jp/contests/{contest_name}/submit"
     ))?;
 
-    let submit_page_html = get_html(client, submit_page_url.clone())
+    let (submit_page_html, final_url) = get_html_with_final_url(client, submit_page_url.clone())
         .await
         .context("failed to get submit page")?;
+    ensure!(final_url.path() != "/login", "not logged in");
 
     let language_id = &config.submit.language_id;
     let encoded_source_code = utf8_percent_encode(&source_code, NON_ALPHANUMERIC).to_string();
@@ -97,11 +98,9 @@ pub async fn submit_code(
         .context("failed to submit")?;
 
     ensure!(
-        response
-            .url()
-            .path()
-            .starts_with(&format!("/contests/{contest_name}/submissions/me")),
-        "failed to submit",
+        response.url().path() == format!("/contests/{contest_name}/submissions/me"),
+        "failed to submit (redirected to {})",
+        response.url(),
     );
 
     Ok(())
