@@ -20,4 +20,4 @@ test = true
 command = ["code", "$file"]
 
 [test]
-parallel = true
+parallel_jobs = 10

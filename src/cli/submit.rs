@@ -51,7 +51,8 @@ impl Submit {
                     build_for_test(&root_dir, &contest_data, task)?;
                 }
                 let results =
-                    test_all_testcases(&root_dir, task, &testcases, config.test.parallel).await?;
+                    test_all_testcases(&root_dir, task, &testcases, config.test.parallel_jobs)
+                        .await?;
                 display_all_test_results(&testcases, &results);
                 let all_ac = results.iter().all(|result| result.status.is_ac());
                 ensure!(all_ac, "Some testcases were not passed.");

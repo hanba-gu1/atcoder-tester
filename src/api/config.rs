@@ -76,7 +76,7 @@ pub struct Open {
 
 #[derive(Debug, Deserialize)]
 pub struct Test {
-    pub parallel: bool,
+    pub parallel_jobs: usize,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

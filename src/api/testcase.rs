@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow};
 use crossterm::style::Stylize as _;
-use futures::future::try_join_all;
+use futures::{StreamExt, TryStreamExt, stream};
 use hooq::hooq;
 use serde::{Deserialize, Serialize};
 use tokio::{
@@ -191,20 +191,17 @@ pub async fn test_all_testcases(
     root_dir: &Path,
     task: &Task,
     testcases: &[TestCase],
-    parallel: bool,
+    parallel_jobs: usize,
 ) -> Result<Vec<TestResult>> {
+    ensure!(!testcases.is_empty(), "empty testcases");
+
     let test_iter = testcases
         .iter()
         .map(|testcase| testcase_test(root_dir, task, testcase));
-    if parallel {
-        try_join_all(test_iter).await
-    } else {
-        let mut ret = Vec::with_capacity(test_iter.len());
-        for test in test_iter {
-            ret.push(test.await?);
-        }
-        Ok(ret)
-    }
+    stream::iter(test_iter)
+        .buffered(parallel_jobs)
+        .try_collect()
+        .await
 }
 
 pub fn display_test_result(testcase: &TestCase, result: &TestResult) {
