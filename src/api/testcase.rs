@@ -17,7 +17,7 @@ use tokio::{
 
 use crate::{
     api::{
-        config::{Config, Contest, Task},
+        config::{Contest, Task},
         display::Window,
     },
     ensure,
@@ -188,15 +188,15 @@ pub async fn testcase_test(
 
 #[hooq(anyhow)]
 pub async fn test_all_testcases(
-    config: &Config,
     root_dir: &Path,
     task: &Task,
     testcases: &[TestCase],
+    parallel: bool,
 ) -> Result<Vec<TestResult>> {
     let test_iter = testcases
         .iter()
         .map(|testcase| testcase_test(root_dir, task, testcase));
-    if config.test.parallel {
+    if parallel {
         try_join_all(test_iter).await
     } else {
         let mut ret = Vec::with_capacity(test_iter.len());
