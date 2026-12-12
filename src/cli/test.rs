@@ -31,7 +31,7 @@ impl Test {
     pub async fn test(&self) -> Result<()> {
         let current_dir = current_dir()?;
 
-        let (root_dir, _) = Config::read(&current_dir)?;
+        let (root_dir, config) = Config::read(&current_dir)?;
         let contest_dir = resolve_contest_dir(&root_dir, self.contest.as_deref(), &current_dir)?;
         let contest_data = Contest::read(&contest_dir)?;
         let task = specify_task(&contest_data, &self.task)?;
@@ -58,7 +58,7 @@ impl Test {
             if !self.no_build {
                 build_for_test(&root_dir, &contest_data, task)?;
             }
-            let results = test_all_testcases(&root_dir, task, &testcases).await?;
+            let results = test_all_testcases(&config, &root_dir, task, &testcases).await?;
             display_all_test_results(&testcases, &results);
             let incorrect_testcases: Vec<_> = results
                 .iter()

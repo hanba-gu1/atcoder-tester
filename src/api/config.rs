@@ -19,6 +19,7 @@ pub struct Config {
     pub submit: Submit,
     pub clip: Clip,
     pub open: Open,
+    pub test: Test,
 }
 
 #[hooq(anyhow)]
@@ -71,6 +72,11 @@ pub struct Clip {
 #[derive(Debug, Deserialize)]
 pub struct Open {
     pub command: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Test {
+    pub parallel: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
