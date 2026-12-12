@@ -75,7 +75,7 @@ pub struct TestResult {
 }
 
 fn is_correct(out: &str, correct: &str) -> bool {
-    const DICIMAL_ERROR_MARGIN: f64 = 1e-6;
+    const DECIMAL_ERROR_MARGIN: f64 = 1e-6;
 
     if correct.contains('.')
         && let (Ok(out), Ok(correct)) = (out.parse::<f64>(), correct.parse::<f64>())
@@ -84,7 +84,7 @@ fn is_correct(out: &str, correct: &str) -> bool {
     {
         let abs_error = (out - correct).abs();
         let rel_error = abs_error / correct.abs();
-        abs_error.min(rel_error) < DICIMAL_ERROR_MARGIN
+        abs_error.min(rel_error) < DECIMAL_ERROR_MARGIN
     } else {
         out == correct
     }
