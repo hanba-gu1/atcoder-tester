@@ -7,6 +7,7 @@ use std::{
 use anyhow::{Context, Result};
 use hooq::hooq;
 use serde::{Deserialize, Serialize};
+use smart_default::SmartDefault;
 
 use crate::ensure;
 
@@ -76,17 +77,11 @@ pub struct Open {
     pub command: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, SmartDefault, Deserialize)]
 #[serde(default)]
 pub struct Test {
+    #[default(NonZeroUsize::new(10).unwrap())]
     pub parallel_jobs: NonZeroUsize,
-}
-impl Default for Test {
-    fn default() -> Self {
-        Self {
-            parallel_jobs: NonZeroUsize::new(10).unwrap(),
-        }
-    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
