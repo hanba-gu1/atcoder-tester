@@ -1,5 +1,6 @@
 use std::{
     fs,
+    num::NonZeroUsize,
     path::{Path, PathBuf},
 };
 
@@ -75,8 +76,16 @@ pub struct Open {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(default)]
 pub struct Test {
-    pub parallel_jobs: usize,
+    pub parallel_jobs: NonZeroUsize,
+}
+impl Default for Test {
+    fn default() -> Self {
+        Self {
+            parallel_jobs: NonZeroUsize::new(10).unwrap(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]

@@ -1,6 +1,7 @@
 use std::{
     fs::File,
     io,
+    num::NonZeroUsize,
     path::Path,
     process::{self, Output, Stdio},
 };
@@ -191,7 +192,7 @@ pub async fn test_all_testcases(
     root_dir: &Path,
     task: &Task,
     testcases: &[TestCase],
-    parallel_jobs: usize,
+    parallel_jobs: NonZeroUsize,
 ) -> Result<Vec<TestResult>> {
     ensure!(!testcases.is_empty(), "empty testcases");
 
@@ -199,7 +200,7 @@ pub async fn test_all_testcases(
         .iter()
         .map(|testcase| testcase_test(root_dir, task, testcase));
     stream::iter(test_iter)
-        .buffered(parallel_jobs)
+        .buffered(parallel_jobs.get())
         .try_collect()
         .await
 }
