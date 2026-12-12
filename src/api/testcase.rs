@@ -7,11 +7,11 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow};
 use crossterm::style::Stylize as _;
-use futures::{StreamExt, TryStreamExt, stream};
+use futures::{StreamExt as _, TryStreamExt as _, stream};
 use hooq::hooq;
 use serde::{Deserialize, Serialize};
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt as _},
+    io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _},
     time::{Duration, Instant},
 };
 
