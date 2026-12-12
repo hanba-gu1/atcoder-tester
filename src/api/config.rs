@@ -20,6 +20,7 @@ pub struct Config {
     pub submit: Submit,
     pub clip: Clip,
     pub open: Open,
+    #[serde(default)]
     pub test: Test,
 }
 
