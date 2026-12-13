@@ -51,7 +51,7 @@ impl Config {
 #[derive(Debug, Deserialize)]
 #[serde_inline_default]
 pub struct Template {
-    #[serde_inline_default("default_template_path".into())]
+    #[serde_inline_default("template/src/main.rs".into())]
     pub path: PathBuf,
     #[serde_inline_default("2024".to_string())]
     pub edition: String,
