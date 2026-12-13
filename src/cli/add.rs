@@ -51,15 +51,13 @@ impl Add {
         let tasks_page_url = Url::parse(&format!(
             "https://atcoder.jp/contests/{}/tasks?lang=ja",
             self.contest
-        ))
-        .unwrap();
+        ))?;
         let tasks_page_html = get_html(&client, tasks_page_url).await?;
 
         let tasks_print_page_url = Url::parse(&format!(
             "https://atcoder.jp/contests/{}/tasks_print?lang=ja",
             self.contest
-        ))
-        .unwrap();
+        ))?;
         let task_print_page = get_html(&client, tasks_print_page_url).await?;
         let task_pages = divide_page_by_task(&task_print_page);
 
