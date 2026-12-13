@@ -127,11 +127,3 @@ impl Task {
         root_dir.join(format!("target/debug/{}", self.name))
     }
 }
-
-// #[cfg(test)]
-// mod test {
-//     fn config_test() {
-//         let config_toml_str = include_str!("../cli/assets/actester.toml");
-
-//     }
-// }
