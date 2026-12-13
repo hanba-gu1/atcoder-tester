@@ -23,6 +23,11 @@ impl Open {
     pub fn open(&self) -> Result<()> {
         let current_dir = current_dir()?;
         let (root_dir, config) = Config::read(&current_dir)?;
+
+        let Some(open_command) = &config.open.command else {
+            fail!("open command is empty")
+        };
+
         let contest_dir = resolve_contest_dir(&root_dir, self.contest.as_deref(), &current_dir)?;
         let contest_data = Contest::read(&contest_dir)?;
 
@@ -30,9 +35,7 @@ impl Open {
 
         let source_path = task.source_path(&contest_dir);
         let source_path = source_path.to_string_lossy();
-        let command: Vec<_> = config
-            .open
-            .command
+        let command: Vec<_> = open_command
             .iter()
             .map(|arg| arg.replace("$file", &source_path))
             .collect();

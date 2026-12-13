@@ -7,7 +7,7 @@ use std::{
 use anyhow::{Context, Result};
 use hooq::hooq;
 use serde::{Deserialize, Serialize};
-use smart_default::SmartDefault;
+use serde_inline_default::serde_inline_default;
 
 use crate::ensure;
 
@@ -21,7 +21,6 @@ pub struct Config {
     pub submit: Submit,
     pub clip: Clip,
     pub open: Open,
-    #[serde(default)]
     pub test: Test,
 }
 
@@ -50,37 +49,47 @@ impl Config {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde_inline_default]
 pub struct Template {
+    #[serde_inline_default("default_template_path".into())]
     pub path: PathBuf,
+    #[serde_inline_default("2024".to_string())]
     pub edition: String,
     pub dependencies: String,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde_inline_default]
 pub struct Libs {
+    #[serde_inline_default("libs/src/lib.rs".into())]
     pub path: PathBuf,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde_inline_default]
 pub struct Submit {
+    #[serde_inline_default(true)]
     pub test: bool,
+    #[serde_inline_default("6088".to_string())]
     pub language_id: String,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde_inline_default]
 pub struct Clip {
+    #[serde_inline_default(true)]
     pub test: bool,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Open {
-    pub command: Vec<String>,
+    pub command: Option<Vec<String>>,
 }
 
-#[derive(Debug, SmartDefault, Deserialize)]
-#[serde(default)]
+#[derive(Debug, Deserialize)]
+#[serde_inline_default]
 pub struct Test {
-    #[default(NonZeroUsize::new(10).unwrap())]
+    #[serde_inline_default(NonZeroUsize::new(10).unwrap())]
     pub parallel_jobs: NonZeroUsize,
 }
 
@@ -118,3 +127,11 @@ impl Task {
         root_dir.join(format!("target/debug/{}", self.name))
     }
 }
+
+// #[cfg(test)]
+// mod test {
+//     fn config_test() {
+//         let config_toml_str = include_str!("../cli/assets/actester.toml");
+
+//     }
+// }
