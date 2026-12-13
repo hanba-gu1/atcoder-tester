@@ -55,11 +55,6 @@ pub struct Clip {
     no_build: bool,
 }
 
-#[derive(Debug, clap::Args)]
-pub struct DemonizeClipboard {
-    copy_str: String,
-}
-
 #[hooq(anyhow)]
 impl Clip {
     pub async fn clip(&self) -> Result<()> {
