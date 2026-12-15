@@ -75,17 +75,14 @@ impl Fold for CrateLibsPathInserter {
     }
     fn fold_macro(&mut self, mut node: syn::Macro) -> syn::Macro {
         fn insert_crate_path_in_macro_stream(tokens: TokenStream) -> TokenStream {
-            let mut is_prev_dollar = false;
             let mut ret_tokens = Vec::new();
             for token_tree in tokens {
                 match token_tree {
                     TokenTree::Punct(punct) if punct.as_char() == '$' => {
-                        is_prev_dollar = true;
                         ret_tokens.push(TokenTree::Punct(punct));
                     }
-                    TokenTree::Ident(ident) if is_prev_dollar && ident == "crate" => {
+                    TokenTree::Ident(ident) if ident == "crate" => {
                         let span = ident.span();
-                        is_prev_dollar = false;
                         ret_tokens.extend([
                             TokenTree::Ident(ident),
                             TokenTree::Punct(proc_macro2::Punct::new(
@@ -100,14 +97,12 @@ impl Fold for CrateLibsPathInserter {
                         ]);
                     }
                     TokenTree::Group(group) => {
-                        is_prev_dollar = false;
                         ret_tokens.push(TokenTree::Group(proc_macro2::Group::new(
                             group.delimiter(),
                             insert_crate_path_in_macro_stream(group.stream()),
                         )));
                     }
                     other => {
-                        is_prev_dollar = false;
                         ret_tokens.push(other);
                     }
                 }
