@@ -29,9 +29,9 @@ pub fn expand_files(main_crate: &Path, library_crate: &Path) -> Result<String> {
         #[allow(unused)]
         mod libs {
             #(#attrs)*
+            #(#move_macros)*
             #(#items)*
 
-            #(#move_macros)*
             pub(crate) use {
                 #(#macro_uses),*
             };
