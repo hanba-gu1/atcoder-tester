@@ -81,10 +81,10 @@ impl Fold for CrateLibsPathInserter {
                 match token_tree {
                     TokenTree::Ident(ident)
                         if ident == "crate"
-                            && token_iter.peek().is_some_and(|next| match next {
-                                TokenTree::Punct(punct) => punct.as_char() == ':',
-                                _ => false,
-                            }) =>
+                            && matches!(
+                                token_iter.peek(),
+                                Some(TokenTree::Punct(punct)) if punct.as_char() == ':'
+                            ) =>
                     {
                         let span = ident.span();
                         ret_tokens.extend([
