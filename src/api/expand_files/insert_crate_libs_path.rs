@@ -76,9 +76,16 @@ impl Fold for CrateLibsPathInserter {
     fn fold_macro(&mut self, mut node: syn::Macro) -> syn::Macro {
         fn insert_crate_path_in_macro_stream(tokens: TokenStream) -> TokenStream {
             let mut ret_tokens = Vec::new();
-            for token_tree in tokens {
+            let mut token_iter = tokens.into_iter().peekable();
+            while let Some(token_tree) = token_iter.next() {
                 match token_tree {
-                    TokenTree::Ident(ident) if ident == "crate" => {
+                    TokenTree::Ident(ident)
+                        if ident == "crate"
+                            && token_iter.peek().is_some_and(|next| match next {
+                                TokenTree::Punct(punct) => punct.as_char() == ':',
+                                _ => false,
+                            }) =>
+                    {
                         let span = ident.span();
                         ret_tokens.extend([
                             TokenTree::Ident(ident),
