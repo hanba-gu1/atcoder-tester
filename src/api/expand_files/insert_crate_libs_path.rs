@@ -115,6 +115,7 @@ impl Fold for CrateLibsPathInserter {
             ret_tokens.into_iter().collect()
         }
 
+        node.path = self.fold_path(node.path);
         node.tokens = insert_crate_path_in_macro_stream(node.tokens);
         node
     }

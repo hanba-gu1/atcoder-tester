@@ -32,7 +32,7 @@ pub fn expand_files(main_crate: &Path, library_crate: &Path) -> Result<String> {
             #(#items)*
 
             #(#move_macros)*
-            pub(crate) use crate::{
+            pub(crate) use {
                 #(#macro_uses),*
             };
         }
