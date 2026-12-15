@@ -78,9 +78,6 @@ impl Fold for CrateLibsPathInserter {
             let mut ret_tokens = Vec::new();
             for token_tree in tokens {
                 match token_tree {
-                    TokenTree::Punct(punct) if punct.as_char() == '$' => {
-                        ret_tokens.push(TokenTree::Punct(punct));
-                    }
                     TokenTree::Ident(ident) if ident == "crate" => {
                         let span = ident.span();
                         ret_tokens.extend([
