@@ -8,6 +8,11 @@ use cli::Cli;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if api::clipboard::clipboard_daemon()? {
+        return Ok(());
+    }
+
     let cli = Cli::parse();
 
     cli.subcommand

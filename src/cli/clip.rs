@@ -1,11 +1,11 @@
 use std::env::current_dir;
 
 use anyhow::Result;
-use arboard::Clipboard;
 use hooq::hooq;
 
 use crate::{
     api::{
+        clipboard::copy_text,
         config::{Config, Contest},
         contest::{resolve_contest_dir, specify_task},
         expand_files::expand_files,
@@ -13,36 +13,6 @@ use crate::{
     },
     fail,
 };
-
-fn copy_text(copy_str: &str) -> Result<()> {
-    #[cfg(target_os = "linux")]
-    {
-        use std::{
-            io::Write,
-            process::{Command, Stdio},
-        };
-
-        let _ = Clipboard::new()?;
-
-        let mut child = Command::new(std::env::current_exe()?)
-            .arg("__daemonize_clipboard")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .current_dir("/")
-            .spawn()?;
-        child
-            .stdin
-            .take()
-            .context("failed to open clipboard daemon stdin")?
-            .write_all(copy_str.as_bytes())?;
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    Clipboard::new()?.set_text(copy_str)?;
-
-    Ok(())
-}
 
 #[derive(Debug, clap::Args)]
 pub struct Clip {
@@ -97,18 +67,4 @@ impl Clip {
 
         Ok(())
     }
-}
-
-#[cfg(target_os = "linux")]
-pub fn copy_and_wait() -> Result<()> {
-    use std::io::Read;
-
-    use arboard::SetExtLinux;
-
-    let mut copy_text = String::new();
-    std::io::stdin().read_to_string(&mut copy_text)?;
-
-    let mut clipboard = Clipboard::new()?;
-    clipboard.set().wait().text(copy_text)?;
-    Ok(())
 }

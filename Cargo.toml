@@ -18,6 +18,7 @@ dir-structure-tools = { version = "0.3.0", default-features = false, features = 
 dirs = "7.0.0"
 futures = "0.3.34"
 hooq = "0.3.1"
+libc = "0.2.191"
 percent-encoding = "2.3.2"
 prettyplease = "0.2.37"
 proc-macro2 = "1.0.107"

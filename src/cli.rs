@@ -17,9 +17,6 @@ use open::Open;
 use submit::Submit;
 use test::Test;
 
-#[cfg(target_os = "linux")]
-use clip::copy_and_wait;
-
 #[derive(Debug, clap::Parser)]
 pub struct Cli {
     #[clap(subcommand)]
@@ -49,11 +46,6 @@ pub enum SubCommands {
     /// Open source code
     #[clap(alias = "o")]
     Open(Open),
-
-    #[cfg(target_os = "linux")]
-    #[command(name = "__daemonize_clipboard")]
-    #[clap(hide = true)]
-    DaemonizeClipboard,
 }
 
 #[hooq(anyhow)]
@@ -69,9 +61,6 @@ impl SubCommands {
             Submit(submit) => submit.submit().await?,
             Clip(clip) => clip.clip().await?,
             Open(open) => open.open()?,
-
-            #[cfg(target_os = "linux")]
-            DaemonizeClipboard => copy_and_wait()?,
         }
 
         Ok(())
