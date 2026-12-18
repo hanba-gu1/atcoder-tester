@@ -44,22 +44,26 @@ mod daemon {
     pub fn call_clipboard_daemon(text: &str) -> Result<()> {
         let _ = Clipboard::new()?;
 
-        let mut child = unsafe {
-            Command::new(std::env::current_exe()?)
-                .arg(CLIPBOARD_DAEMONIZE_ARG)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .current_dir("/")
-                .pre_exec(|| {
-                    if libc::setsid() == -1 {
-                        Err(std::io::Error::last_os_error())
-                    } else {
-                        Ok(())
-                    }
-                })
-                .spawn()?
+        let mut command = Command::new(std::env::current_exe()?);
+        command
+            .arg(CLIPBOARD_DAEMONIZE_ARG)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .current_dir("/");
+
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    Err(std::io::Error::last_os_error())
+                } else {
+                    Ok(())
+                }
+            })
         };
+
+        let mut child = command.spawn()?;
+
         child
             .stdin
             .take()
