@@ -21,7 +21,12 @@ pub struct Config {
     pub submit: Submit,
     pub clip: Clip,
     pub open: Open,
+    #[serde(default = "default_section")]
     pub test: Test,
+}
+
+fn default_section<T: serde::de::DeserializeOwned>() -> T {
+    toml::from_str("").expect("every field of this section has a default")
 }
 
 #[hooq(anyhow)]
@@ -48,8 +53,8 @@ impl Config {
     }
 }
 
-#[derive(Debug, Deserialize)]
 #[serde_inline_default]
+#[derive(Debug, Deserialize)]
 pub struct Template {
     #[serde_inline_default("template/src/main.rs".into())]
     pub path: PathBuf,
@@ -58,15 +63,15 @@ pub struct Template {
     pub dependencies: String,
 }
 
-#[derive(Debug, Deserialize)]
 #[serde_inline_default]
+#[derive(Debug, Deserialize)]
 pub struct Libs {
     #[serde_inline_default("libs/src/lib.rs".into())]
     pub path: PathBuf,
 }
 
-#[derive(Debug, Deserialize)]
 #[serde_inline_default]
+#[derive(Debug, Deserialize)]
 pub struct Submit {
     #[serde_inline_default(true)]
     pub pre_test: bool,
@@ -74,8 +79,8 @@ pub struct Submit {
     pub language_id: String,
 }
 
-#[derive(Debug, Deserialize)]
 #[serde_inline_default]
+#[derive(Debug, Deserialize)]
 pub struct Clip {
     #[serde_inline_default(true)]
     pub pre_test: bool,
@@ -86,8 +91,8 @@ pub struct Open {
     pub command: Option<Vec<String>>,
 }
 
-#[derive(Debug, Deserialize)]
 #[serde_inline_default]
+#[derive(Debug, Deserialize)]
 pub struct Test {
     #[serde_inline_default(NonZeroUsize::new(10).unwrap())]
     pub parallel_jobs: NonZeroUsize,

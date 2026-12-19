@@ -7,7 +7,7 @@ use crate::{
         expand_files::expand_files,
         testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
     },
-    cli::common::TaskArgs,
+    cli::common::{PreTestOptions, TaskArgs, TestOptions},
     fail,
 };
 
@@ -15,10 +15,10 @@ use crate::{
 pub struct Clip {
     #[command(flatten)]
     task_args: TaskArgs,
-    #[arg(long = "no-test")]
-    no_test: bool,
-    #[arg(long = "no-build")]
-    no_build: bool,
+    #[command(flatten)]
+    test_options: TestOptions,
+    #[command(flatten)]
+    pre_test_options: PreTestOptions,
 }
 
 #[hooq(anyhow)]
@@ -26,11 +26,13 @@ impl Clip {
     pub async fn clip(&self) -> Result<()> {
         let target = self.task_args.resolve()?;
 
-        if !self.no_test && target.config.clip.pre_test {
+        if !self.pre_test_options.no_test
+            && (self.pre_test_options.test || target.config.clip.pre_test)
+        {
             let testcases = get_testcases(&target.contest_dir, &target.task.alias)?;
 
             if !testcases.is_empty() {
-                if !self.no_build {
+                if !self.test_options.no_build {
                     build_for_test(&target.root_dir, &target.contest, &target.task)?;
                 }
                 let results = test_all_testcases(
