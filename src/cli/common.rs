@@ -7,6 +7,7 @@ use crate::api::{
     contest::{resolve_contest_dir, specify_task},
 };
 
+#[derive(Debug)]
 pub struct TaskTarget {
     pub root_dir: PathBuf,
     pub config: Config,
