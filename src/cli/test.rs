@@ -1,65 +1,61 @@
-use std::env::current_dir;
-
 use anyhow::{Context, Result};
 use hooq::hooq;
 
 use crate::{
-    api::{
-        config::{Config, Contest},
-        contest::{resolve_contest_dir, specify_task},
-        testcase::{
-            build_for_test, display_all_test_results, display_test_result, get_testcases,
-            test_all_testcases, testcase_test,
-        },
+    api::testcase::{
+        build_for_test, display_all_test_results, display_test_result, get_testcases,
+        test_all_testcases, testcase_test,
     },
+    cli::common::{TaskArgs, TestOptions},
     ensure, user_error,
 };
 
 #[derive(Debug, clap::Args)]
 pub struct Test {
-    task: String,
-    #[arg(short = 'c', long = "contest")]
-    contest: Option<String>,
+    #[command(flatten)]
+    task_args: TaskArgs,
     #[arg(short = 's', long = "sample")]
     sample: Option<usize>,
-    #[arg(long = "no-build")]
-    no_build: bool,
+    #[command(flatten)]
+    test_options: TestOptions,
 }
 
 #[hooq(anyhow)]
 impl Test {
     pub async fn test(&self) -> Result<()> {
-        let current_dir = current_dir()?;
-
-        let (root_dir, config) = Config::read(&current_dir)?;
-        let contest_dir = resolve_contest_dir(&root_dir, self.contest.as_deref(), &current_dir)?;
-        let contest_data = Contest::read(&contest_dir)?;
-        let task = specify_task(&contest_data, &self.task)?;
+        let target = self.task_args.resolve()?;
 
         if let Some(sample_number) = self.sample {
             let testcase_name = format!("sample{sample_number}");
-            let testcase = get_testcases(&contest_dir, &task.alias)?
+            let testcase = get_testcases(&target.contest_dir, &target.task.alias)?
                 .into_iter()
                 .find(|testcase| testcase.name == testcase_name)
                 .with_context(|| user_error!("Testcase `{testcase_name}` doesn't exist."))?;
 
-            if !self.no_build {
-                build_for_test(&root_dir, &contest_data, task)?;
+            if !self.test_options.no_build {
+                build_for_test(&target.root_dir, &target.contest, &target.task)?;
             }
-            let result = testcase_test(&root_dir, task, &testcase).await?;
+            let result = testcase_test(&target.root_dir, &target.task, &testcase).await?;
             display_test_result(&testcase, &result);
             ensure!(
                 result.status.is_ac(),
                 "Testcase `{testcase_name}` was not passed"
             );
         } else {
-            let testcases = get_testcases(&contest_dir, &task.alias)?;
+            let testcases = get_testcases(&target.contest_dir, &target.task.alias)?;
             ensure!(!testcases.is_empty(), "No testcase was found.");
-            if !self.no_build {
-                build_for_test(&root_dir, &contest_data, task)?;
+            if !self.test_options.no_build {
+                build_for_test(&target.root_dir, &target.contest, &target.task)?;
             }
-            let results =
-                test_all_testcases(&root_dir, task, &testcases, config.test.parallel_jobs).await?;
+            let results = test_all_testcases(
+                &target.root_dir,
+                &target.task,
+                &testcases,
+                self.test_options
+                    .jobs
+                    .unwrap_or(target.config.test.parallel_jobs),
+            )
+            .await?;
             display_all_test_results(&testcases, &results);
             let incorrect_testcases: Vec<_> = results
                 .iter()

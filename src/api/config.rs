@@ -69,7 +69,7 @@ pub struct Libs {
 #[serde_inline_default]
 pub struct Submit {
     #[serde_inline_default(true)]
-    pub test: bool,
+    pub pre_test: bool,
     #[serde_inline_default("6088".to_string())]
     pub language_id: String,
 }
@@ -78,7 +78,7 @@ pub struct Submit {
 #[serde_inline_default]
 pub struct Clip {
     #[serde_inline_default(true)]
-    pub test: bool,
+    pub pre_test: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -112,7 +112,7 @@ impl Contest {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Task {
     pub alias: String,
     pub name: String,

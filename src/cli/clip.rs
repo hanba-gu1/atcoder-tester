@@ -1,24 +1,20 @@
-use std::env::current_dir;
-
 use anyhow::Result;
 use hooq::hooq;
 
 use crate::{
     api::{
         clipboard::copy_text,
-        config::{Config, Contest},
-        contest::{resolve_contest_dir, specify_task},
         expand_files::expand_files,
         testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
     },
+    cli::common::TaskArgs,
     fail,
 };
 
 #[derive(Debug, clap::Args)]
 pub struct Clip {
-    task: String,
-    #[arg(long = "contest", short = 'c')]
-    contest: Option<String>,
+    #[command(flatten)]
+    task_args: TaskArgs,
     #[arg(long = "no-test")]
     no_test: bool,
     #[arg(long = "no-build")]
@@ -28,23 +24,22 @@ pub struct Clip {
 #[hooq(anyhow)]
 impl Clip {
     pub async fn clip(&self) -> Result<()> {
-        let current_dir = current_dir()?;
-        let (root_dir, config) = Config::read(&current_dir)?;
-        let contest_dir = resolve_contest_dir(&root_dir, self.contest.as_deref(), &current_dir)?;
-        let contest_data = Contest::read(&contest_dir)?;
+        let target = self.task_args.resolve()?;
 
-        let task = specify_task(&contest_data, &self.task)?;
-
-        if !self.no_test && config.clip.test {
-            let testcases = get_testcases(&contest_dir, &task.alias)?;
+        if !self.no_test && target.config.clip.pre_test {
+            let testcases = get_testcases(&target.contest_dir, &target.task.alias)?;
 
             if !testcases.is_empty() {
                 if !self.no_build {
-                    build_for_test(&root_dir, &contest_data, task)?;
+                    build_for_test(&target.root_dir, &target.contest, &target.task)?;
                 }
-                let results =
-                    test_all_testcases(&root_dir, task, &testcases, config.test.parallel_jobs)
-                        .await?;
+                let results = test_all_testcases(
+                    &target.root_dir,
+                    &target.task,
+                    &testcases,
+                    target.config.test.parallel_jobs,
+                )
+                .await?;
                 display_all_test_results(&testcases, &results);
                 let all_ac = results.iter().all(|result| result.status.is_ac());
                 if !all_ac {
@@ -57,8 +52,8 @@ impl Clip {
         }
 
         let result_file = expand_files(
-            &task.source_path(&contest_dir),
-            &root_dir.join(&config.libs.path),
+            &target.task.source_path(&target.contest_dir),
+            &target.root_dir.join(&target.config.libs.path),
         )?;
 
         copy_text(&result_file)?;
