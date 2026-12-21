@@ -16,10 +16,15 @@ pub const CONTEST_DATA_FILE_NAME: &str = "contest.json";
 
 #[derive(Debug, Deserialize)]
 pub struct Config {
+    #[serde(default = "default_section")]
     pub template: Template,
+    #[serde(default = "default_section")]
     pub libs: Libs,
+    #[serde(default = "default_section")]
     pub submit: Submit,
+    #[serde(default = "default_section")]
     pub clip: Clip,
+    #[serde(default = "default_section")]
     pub open: Open,
     #[serde(default = "default_section")]
     pub test: Test,
@@ -60,6 +65,7 @@ pub struct Template {
     pub path: PathBuf,
     #[serde_inline_default("2024".to_string())]
     pub edition: String,
+    #[serde_inline_default(String::new())]
     pub dependencies: String,
 }
 
@@ -86,8 +92,10 @@ pub struct Clip {
     pub pre_test: bool,
 }
 
+#[serde_inline_default]
 #[derive(Debug, Deserialize)]
 pub struct Open {
+    #[serde_inline_default(None)]
     pub command: Option<Vec<String>>,
 }
 
