@@ -34,24 +34,17 @@ pub struct TestCase {
 }
 
 #[hooq(anyhow)]
-pub fn get_exec_file_path(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<PathBuf> {
+pub fn get_exec_file_path(root_dir: &Path, task: &Task) -> Result<PathBuf> {
     let metadata = MetadataCommand::new()
         .current_dir(root_dir)
         .no_deps()
         .exec()?;
 
     let target_dir = metadata.target_directory.join("debug");
-    let target = metadata
-        .workspace_packages()
-        .into_iter()
-        .find(|package| package.name == contest_data.name)?
-        .targets
-        .iter()
-        .find(|target| target.is_bin() && target.name == task.alias)?;
 
     Ok(target_dir
         .into_std_path_buf()
-        .join(format!("{}{}", target.name, EXE_SUFFIX)))
+        .join(format!("{}{}", task.name, EXE_SUFFIX)))
 }
 
 #[hooq(anyhow)]
@@ -73,7 +66,10 @@ pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> R
     let reader = BufReader::new(child.stdout.take()?);
     let exec_file = Message::parse_stream(reader)
         .find_map(|message| match message {
-            Ok(Message::CompilerArtifact(artifact)) => Some(artifact),
+            Ok(Message::CompilerArtifact(artifact)) => {
+                let target = &artifact.target;
+                (target.is_bin() && target.name == task.name).then_some(artifact)
+            }
             _ => None,
         })?
         .executable

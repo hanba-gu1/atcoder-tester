@@ -38,7 +38,7 @@ impl Clip {
                 let exec_file_path = if !self.test_options.no_build {
                     build_for_test(&target.root_dir, &target.contest, &target.task)?
                 } else {
-                    get_exec_file_path(&target.root_dir, &target.contest, &target.task)?
+                    get_exec_file_path(&target.root_dir, &target.task)?
                 };
                 let results = test_all_testcases(
                     &exec_file_path,
