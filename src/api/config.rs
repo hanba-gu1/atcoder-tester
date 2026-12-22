@@ -136,7 +136,4 @@ impl Task {
     pub fn source_path(&self, contest_dir: &Path) -> PathBuf {
         contest_dir.join(format!("src/bin/{}.rs", self.alias))
     }
-    pub fn debug_exec_file_path(&self, root_dir: &Path) -> PathBuf {
-        root_dir.join(format!("target/debug/{}", self.name))
-    }
 }

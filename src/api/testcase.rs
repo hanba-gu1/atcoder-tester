@@ -1,12 +1,14 @@
 use std::{
+    env::consts::EXE_SUFFIX,
     fs::File,
-    io,
+    io::{self, BufReader},
     num::NonZeroUsize,
-    path::Path,
+    path::{Path, PathBuf},
     process::{self, Output, Stdio},
 };
 
 use anyhow::{Context as _, Result, anyhow};
+use cargo_metadata::{Message, MetadataCommand};
 use crossterm::style::Stylize as _;
 use futures::{StreamExt as _, TryStreamExt as _, stream};
 use hooq::hooq;
@@ -21,7 +23,7 @@ use crate::{
         config::{Contest, Task},
         display::Window,
     },
-    ensure,
+    ensure, user_error,
 };
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -32,19 +34,56 @@ pub struct TestCase {
 }
 
 #[hooq(anyhow)]
-pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<()> {
-    let build_status = process::Command::new("cargo")
+pub fn get_exec_file_path(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<PathBuf> {
+    let metadata = MetadataCommand::new()
+        .current_dir(root_dir)
+        .no_deps()
+        .exec()?;
+
+    let target_dir = metadata.target_directory.join("debug");
+    let target = metadata
+        .workspace_packages()
+        .into_iter()
+        .find(|package| package.name == contest_data.name)?
+        .targets
+        .iter()
+        .find(|target| target.is_bin() && target.name == task.alias)?;
+
+    Ok(target_dir
+        .into_std_path_buf()
+        .join(format!("{}{}", target.name, EXE_SUFFIX)))
+}
+
+#[hooq(anyhow)]
+pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<PathBuf> {
+    let mut child = process::Command::new("cargo")
         .args([
             "build",
+            "--message-format=json-render-diagnostics",
             "--package",
             &contest_data.name,
             "--bin",
             &task.name,
         ])
         .current_dir(root_dir)
-        .status()?;
+        .stderr(Stdio::inherit())
+        .stdout(Stdio::piped())
+        .spawn()?;
+
+    let reader = BufReader::new(child.stdout.take()?);
+    let exec_file = Message::parse_stream(reader)
+        .find_map(|message| match message {
+            Ok(Message::CompilerArtifact(artifact)) => Some(artifact),
+            _ => None,
+        })?
+        .executable
+        .with_context(|| user_error!("exec file was not found"))?
+        .into_std_path_buf();
+
+    let build_status = child.wait()?;
     ensure!(build_status.success(), "failed to build ({build_status})");
-    Ok(())
+
+    Ok(exec_file)
 }
 
 #[hooq(anyhow)]
@@ -160,15 +199,9 @@ async fn run_test(
 }
 
 #[hooq(anyhow)]
-pub async fn testcase_test(
-    root_dir: &Path,
-    task: &Task,
-    testcase: &TestCase,
-) -> Result<TestResult> {
-    let exec_file = task.debug_exec_file_path(root_dir);
-
+pub async fn testcase_test(exec_file: &Path, testcase: &TestCase) -> Result<TestResult> {
     let time_limit = Duration::from_secs(6);
-    let (is_timeout, output, exec_time) = run_test(&exec_file, &testcase.input, time_limit).await?;
+    let (is_timeout, output, exec_time) = run_test(exec_file, &testcase.input, time_limit).await?;
 
     let status = if is_timeout {
         TestStatus::Tle
@@ -189,8 +222,7 @@ pub async fn testcase_test(
 
 #[hooq(anyhow)]
 pub async fn test_all_testcases(
-    root_dir: &Path,
-    task: &Task,
+    exec_file: &Path,
     testcases: &[TestCase],
     parallel_jobs: NonZeroUsize,
 ) -> Result<Vec<TestResult>> {
@@ -198,7 +230,7 @@ pub async fn test_all_testcases(
 
     let test_iter = testcases
         .iter()
-        .map(|testcase| testcase_test(root_dir, task, testcase));
+        .map(|testcase| testcase_test(exec_file, testcase));
     stream::iter(test_iter)
         .buffered(parallel_jobs.get())
         .try_collect()

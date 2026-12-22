@@ -5,7 +5,10 @@ use crate::{
     api::{
         clipboard::copy_text,
         expand_files::expand_files,
-        testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
+        testcase::{
+            build_for_test, display_all_test_results, get_exec_file_path, get_testcases,
+            test_all_testcases,
+        },
     },
     cli::common::{PreTestOptions, TaskArgs, TestOptions},
     fail,
@@ -32,14 +35,17 @@ impl Clip {
             let testcases = get_testcases(&target.contest_dir, &target.task.alias)?;
 
             if !testcases.is_empty() {
-                if !self.test_options.no_build {
-                    build_for_test(&target.root_dir, &target.contest, &target.task)?;
-                }
+                let exec_file_path = if !self.test_options.no_build {
+                    build_for_test(&target.root_dir, &target.contest, &target.task)?
+                } else {
+                    get_exec_file_path(&target.root_dir, &target.contest, &target.task)?
+                };
                 let results = test_all_testcases(
-                    &target.root_dir,
-                    &target.task,
+                    &exec_file_path,
                     &testcases,
-                    target.config.test.parallel_jobs,
+                    self.test_options
+                        .jobs
+                        .unwrap_or(target.config.test.parallel_jobs),
                 )
                 .await?;
                 display_all_test_results(&testcases, &results);

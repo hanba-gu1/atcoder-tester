@@ -7,7 +7,10 @@ use crate::{
         contest::submit_code,
         expand_files::expand_files,
         http::build_client,
-        testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
+        testcase::{
+            build_for_test, display_all_test_results, get_exec_file_path, get_testcases,
+            test_all_testcases,
+        },
     },
     cli::common::{PreTestOptions, TaskArgs, TestOptions},
     ensure,
@@ -42,12 +45,13 @@ impl Submit {
                     .interact()?;
                 ensure!(proceed, "Canceled submit.");
             } else {
-                if !self.test_options.no_build {
-                    build_for_test(&target.root_dir, &target.contest, &target.task)?;
-                }
+                let exec_file_path = if !self.test_options.no_build {
+                    build_for_test(&target.root_dir, &target.contest, &target.task)?
+                } else {
+                    get_exec_file_path(&target.root_dir, &target.contest, &target.task)?
+                };
                 let results = test_all_testcases(
-                    &target.root_dir,
-                    &target.task,
+                    &exec_file_path,
                     &testcases,
                     self.test_options
                         .jobs
