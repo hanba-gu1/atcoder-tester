@@ -65,21 +65,22 @@ pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> R
 
     let reader = BufReader::new(child.stdout.take()?);
     let exec_file = Message::parse_stream(reader)
-        .find_map(|message| match message {
-            Ok(Message::CompilerArtifact(artifact)) => {
-                let target = &artifact.target;
-                (target.is_bin() && target.name == task.name).then_some(artifact)
+        .filter_map(|message| match message {
+            Ok(Message::CompilerArtifact(artifact))
+                if artifact.target.is_bin() && artifact.target.name == task.name =>
+            {
+                artifact.executable
             }
             _ => None,
-        })?
-        .executable
-        .with_context(|| user_error!("exec file was not found"))?
-        .into_std_path_buf();
+        })
+        .last();
 
     let build_status = child.wait()?;
     ensure!(build_status.success(), "failed to build ({build_status})");
 
-    Ok(exec_file)
+    let exec_file = exec_file.with_context(|| user_error!("exec file was not found"))?;
+
+    Ok(exec_file.into_std_path_buf())
 }
 
 #[hooq(anyhow)]
