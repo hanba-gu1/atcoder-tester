@@ -1,5 +1,6 @@
 mod add;
 mod clip;
+mod common;
 mod init;
 mod login;
 mod open;

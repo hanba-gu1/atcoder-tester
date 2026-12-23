@@ -1,59 +1,57 @@
-use std::{env::current_dir, path::Path, time::Duration};
-
 use anyhow::Result;
-use arboard::Clipboard;
 use hooq::hooq;
-use tokio::time::sleep;
 
 use crate::{
     api::{
-        config::{Config, Contest},
-        contest::{search_contest_dir, specify_task},
+        clipboard::copy_text,
         expand_files::expand_files,
-        testcase::{build_for_test, display_all_test_results, get_testcases, test_all_testcases},
+        testcase::{
+            build_for_test, display_all_test_results, get_exec_file_path, get_testcases,
+            test_all_testcases,
+        },
     },
+    cli::common::{PreTestOptions, TaskArgs, TestOptions},
     fail,
 };
 
 #[derive(Debug, clap::Args)]
 pub struct Clip {
-    task: String,
-    #[arg(long = "contest", short = 'c')]
-    contest: Option<String>,
-    #[arg(long = "no-test")]
-    no_test: bool,
-    #[arg(long = "no-build")]
-    no_build: bool,
+    #[command(flatten)]
+    task_args: TaskArgs,
+    #[command(flatten)]
+    test_options: TestOptions,
+    #[command(flatten)]
+    pre_test_options: PreTestOptions,
 }
 
 #[hooq(anyhow)]
 impl Clip {
     pub async fn clip(&self) -> Result<()> {
-        let mut clipboard = Clipboard::new()?;
+        let target = self.task_args.resolve()?;
 
-        let current_dir = current_dir()?;
-        let (root_dir, config) = Config::read(&current_dir)?;
-        let contest_dir = self
-            .contest
-            .as_ref()
-            .map(|contest| Ok(root_dir.join(contest)))
-            .unwrap_or_else(|| search_contest_dir(&current_dir).map(Path::to_path_buf))?;
-        let contest_data = Contest::read(&contest_dir)?;
-
-        let task = specify_task(&contest_data, &self.task)?;
-
-        if !self.no_test && config.clip.test {
-            let testcases = get_testcases(&contest_dir, &task.alias)?;
+        if !self.pre_test_options.no_test
+            && (self.pre_test_options.test || target.config.clip.pre_test)
+        {
+            let testcases = get_testcases(&target.contest_dir, &target.task.alias)?;
 
             if !testcases.is_empty() {
-                if !self.no_build {
-                    build_for_test(&root_dir, &contest_data, task)?;
-                }
-                let results = test_all_testcases(&root_dir, task, &testcases).await?;
+                let exec_file_path = if !self.test_options.no_build {
+                    build_for_test(&target.root_dir, &target.contest, &target.task)?
+                } else {
+                    get_exec_file_path(&target.root_dir, &target.task)?
+                };
+                let results = test_all_testcases(
+                    &exec_file_path,
+                    &testcases,
+                    self.test_options
+                        .jobs
+                        .unwrap_or(target.config.test.parallel_jobs),
+                )
+                .await?;
                 display_all_test_results(&testcases, &results);
                 let all_ac = results.iter().all(|result| result.status.is_ac());
                 if !all_ac {
-                    clipboard.set_text("")?;
+                    copy_text("")?;
                     fail!("Some testcases were not passed.");
                 }
             } else {
@@ -62,13 +60,13 @@ impl Clip {
         }
 
         let result_file = expand_files(
-            &task.source_path(&contest_dir),
-            &root_dir.join(&config.libs.path),
+            &target.task.source_path(&target.contest_dir),
+            &target.root_dir.join(&target.config.libs.path),
         )?;
-        clipboard.set_text(&result_file)?;
-        eprintln!("Copied!");
 
-        sleep(Duration::from_millis(200)).await;
+        copy_text(&result_file)?;
+
+        eprintln!("Copied!");
 
         Ok(())
     }

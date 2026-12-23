@@ -1,4 +1,5 @@
 pub mod cargo_toml;
+pub mod clipboard;
 pub mod config;
 pub mod contest;
 pub mod expand_files;

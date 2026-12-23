@@ -1,11 +1,13 @@
 use std::{
     fs,
+    num::NonZeroUsize,
     path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result};
 use hooq::hooq;
 use serde::{Deserialize, Serialize};
+use serde_inline_default::serde_inline_default;
 
 use crate::ensure;
 
@@ -14,11 +16,22 @@ pub const CONTEST_DATA_FILE_NAME: &str = "contest.json";
 
 #[derive(Debug, Deserialize)]
 pub struct Config {
+    #[serde(default = "default_section")]
     pub template: Template,
+    #[serde(default = "default_section")]
     pub libs: Libs,
+    #[serde(default = "default_section")]
     pub submit: Submit,
+    #[serde(default = "default_section")]
     pub clip: Clip,
+    #[serde(default = "default_section")]
     pub open: Open,
+    #[serde(default = "default_section")]
+    pub test: Test,
+}
+
+fn default_section<T: serde::de::DeserializeOwned>() -> T {
+    toml::from_str("").expect("every field of this section has a default")
 }
 
 #[hooq(anyhow)]
@@ -45,32 +58,52 @@ impl Config {
     }
 }
 
+#[serde_inline_default]
 #[derive(Debug, Deserialize)]
 pub struct Template {
+    #[serde_inline_default("template/src/main.rs".into())]
     pub path: PathBuf,
+    #[serde_inline_default("2024".to_string())]
     pub edition: String,
+    #[serde_inline_default(String::new())]
     pub dependencies: String,
 }
 
+#[serde_inline_default]
 #[derive(Debug, Deserialize)]
 pub struct Libs {
+    #[serde_inline_default("libs/src/lib.rs".into())]
     pub path: PathBuf,
 }
 
+#[serde_inline_default]
 #[derive(Debug, Deserialize)]
 pub struct Submit {
-    pub test: bool,
+    #[serde_inline_default(true)]
+    pub pre_test: bool,
+    #[serde_inline_default("6088".to_string())]
     pub language_id: String,
 }
 
+#[serde_inline_default]
 #[derive(Debug, Deserialize)]
 pub struct Clip {
-    pub test: bool,
+    #[serde_inline_default(true)]
+    pub pre_test: bool,
 }
 
+#[serde_inline_default]
 #[derive(Debug, Deserialize)]
 pub struct Open {
-    pub command: Vec<String>,
+    #[serde_inline_default(None)]
+    pub command: Option<Vec<String>>,
+}
+
+#[serde_inline_default]
+#[derive(Debug, Deserialize)]
+pub struct Test {
+    #[serde_inline_default(NonZeroUsize::new(10).unwrap())]
+    pub parallel_jobs: NonZeroUsize,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -92,7 +125,7 @@ impl Contest {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Task {
     pub alias: String,
     pub name: String,
@@ -102,8 +135,5 @@ pub struct Task {
 impl Task {
     pub fn source_path(&self, contest_dir: &Path) -> PathBuf {
         contest_dir.join(format!("src/bin/{}.rs", self.alias))
-    }
-    pub fn debug_exec_file_path(&self, root_dir: &Path) -> PathBuf {
-        root_dir.join(format!("target/debug/{}", self.name))
     }
 }

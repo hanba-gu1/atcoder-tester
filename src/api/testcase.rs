@@ -1,17 +1,20 @@
 use std::{
+    env::consts::EXE_SUFFIX,
     fs::File,
-    io,
-    path::Path,
+    io::{self, BufReader},
+    num::NonZeroUsize,
+    path::{Path, PathBuf},
     process::{self, Output, Stdio},
 };
 
 use anyhow::{Context as _, Result, anyhow};
+use cargo_metadata::{Message, MetadataCommand};
 use crossterm::style::Stylize as _;
-use futures::future::try_join_all;
+use futures::{StreamExt as _, TryStreamExt as _, stream};
 use hooq::hooq;
 use serde::{Deserialize, Serialize};
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt as _},
+    io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _},
     time::{Duration, Instant},
 };
 
@@ -20,7 +23,7 @@ use crate::{
         config::{Contest, Task},
         display::Window,
     },
-    ensure,
+    ensure, user_error,
 };
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -31,10 +34,25 @@ pub struct TestCase {
 }
 
 #[hooq(anyhow)]
-pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<()> {
-    let build_output = process::Command::new("cargo")
+pub fn get_exec_file_path(root_dir: &Path, task: &Task) -> Result<PathBuf> {
+    let metadata = MetadataCommand::new()
+        .current_dir(root_dir)
+        .no_deps()
+        .exec()?;
+
+    let target_dir = metadata.target_directory.join("debug");
+
+    Ok(target_dir
+        .into_std_path_buf()
+        .join(format!("{}{}", task.name, EXE_SUFFIX)))
+}
+
+#[hooq(anyhow)]
+pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> Result<PathBuf> {
+    let mut child = process::Command::new("cargo")
         .args([
             "build",
+            "--message-format=json-render-diagnostics",
             "--package",
             &contest_data.name,
             "--bin",
@@ -42,16 +60,34 @@ pub fn build_for_test(root_dir: &Path, contest_data: &Contest, task: &Task) -> R
         ])
         .current_dir(root_dir)
         .stderr(Stdio::inherit())
-        .output()?;
-    ensure!(build_output.status.success(), "failed to build");
-    Ok(())
+        .stdout(Stdio::piped())
+        .spawn()?;
+
+    let reader = BufReader::new(child.stdout.take()?);
+    let exec_file = Message::parse_stream(reader)
+        .filter_map(|message| match message {
+            Ok(Message::CompilerArtifact(artifact))
+                if artifact.target.is_bin() && artifact.target.name == task.name =>
+            {
+                artifact.executable
+            }
+            _ => None,
+        })
+        .last();
+
+    let build_status = child.wait()?;
+    ensure!(build_status.success(), "failed to build ({build_status})");
+
+    let exec_file = exec_file.with_context(|| user_error!("exec file was not found"))?;
+
+    Ok(exec_file.into_std_path_buf())
 }
 
 #[hooq(anyhow)]
 pub fn get_testcases(contest_dir: &Path, alias: &str) -> Result<Vec<TestCase>> {
     let testcase_file = contest_dir.join(format!("testcases/{alias}.yaml"));
     let testcase_file = File::open(testcase_file)?;
-    let testcases: Vec<TestCase> = serde_yaml::from_reader(testcase_file)?;
+    let testcases: Vec<TestCase> = serde_saphyr::from_reader(testcase_file)?;
     Ok(testcases)
 }
 
@@ -76,7 +112,7 @@ pub struct TestResult {
 }
 
 fn is_correct(out: &str, correct: &str) -> bool {
-    const DICIMAL_ERROR_MARGIN: f64 = 1e-6;
+    const DECIMAL_ERROR_MARGIN: f64 = 1e-6;
 
     if correct.contains('.')
         && let (Ok(out), Ok(correct)) = (out.parse::<f64>(), correct.parse::<f64>())
@@ -85,7 +121,7 @@ fn is_correct(out: &str, correct: &str) -> bool {
     {
         let abs_error = (out - correct).abs();
         let rel_error = abs_error / correct.abs();
-        abs_error.min(rel_error) < DICIMAL_ERROR_MARGIN
+        abs_error.min(rel_error) < DECIMAL_ERROR_MARGIN
     } else {
         out == correct
     }
@@ -160,15 +196,9 @@ async fn run_test(
 }
 
 #[hooq(anyhow)]
-pub async fn testcase_test(
-    root_dir: &Path,
-    task: &Task,
-    testcase: &TestCase,
-) -> Result<TestResult> {
-    let exec_file = task.debug_exec_file_path(root_dir);
-
+pub async fn testcase_test(exec_file: &Path, testcase: &TestCase) -> Result<TestResult> {
     let time_limit = Duration::from_secs(6);
-    let (is_timeout, output, exec_time) = run_test(&exec_file, &testcase.input, time_limit).await?;
+    let (is_timeout, output, exec_time) = run_test(exec_file, &testcase.input, time_limit).await?;
 
     let status = if is_timeout {
         TestStatus::Tle
@@ -189,16 +219,19 @@ pub async fn testcase_test(
 
 #[hooq(anyhow)]
 pub async fn test_all_testcases(
-    root_dir: &Path,
-    task: &Task,
+    exec_file: &Path,
     testcases: &[TestCase],
+    parallel_jobs: NonZeroUsize,
 ) -> Result<Vec<TestResult>> {
-    try_join_all(
-        testcases
-            .iter()
-            .map(|testcase| testcase_test(root_dir, task, testcase)),
-    )
-    .await
+    ensure!(!testcases.is_empty(), "empty testcases");
+
+    let test_iter = testcases
+        .iter()
+        .map(|testcase| testcase_test(exec_file, testcase));
+    stream::iter(test_iter)
+        .buffered(parallel_jobs.get())
+        .try_collect()
+        .await
 }
 
 pub fn display_test_result(testcase: &TestCase, result: &TestResult) {
@@ -219,21 +252,22 @@ pub fn display_test_result(testcase: &TestCase, result: &TestResult) {
         exec_time = result.exec_time.as_millis(),
     );
     let stdin_window = Window::new("Standard Input", &testcase.input);
+    let max_lines = 50;
     if result.output.stderr.is_empty() {
-        stdin_window.print(width);
+        stdin_window.print(width, max_lines);
     } else {
         let stderr_window = Window::new(
             "Standard Error",
             String::from_utf8_lossy(&result.output.stderr),
         );
-        Window::horizontal_print(&[stdin_window, stderr_window], width);
+        Window::horizontal_print(&[stdin_window, stderr_window], width, max_lines);
     }
     let expected_window = Window::new("Expected Output", &testcase.output);
     let stdout_window = Window::new(
         "Standard Output",
         String::from_utf8_lossy(&result.output.stdout),
     );
-    Window::horizontal_print(&[expected_window, stdout_window], width);
+    Window::horizontal_print(&[expected_window, stdout_window], width, max_lines);
 }
 
 pub fn display_all_test_results(samples: &[TestCase], results: &[TestResult]) {

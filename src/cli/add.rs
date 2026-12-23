@@ -51,20 +51,22 @@ impl Add {
         let tasks_page_url = Url::parse(&format!(
             "https://atcoder.jp/contests/{}/tasks?lang=ja",
             self.contest
-        ))
-        .unwrap();
-        let tasks_page_html = get_html(&client, tasks_page_url).await?;
+        ))?;
+        let tasks_page = get_html(&client, tasks_page_url).await?;
+        let contest_title = get_contest_title(&tasks_page)?;
+        let tasks = get_tasks(&tasks_page)?;
 
         let tasks_print_page_url = Url::parse(&format!(
             "https://atcoder.jp/contests/{}/tasks_print?lang=ja",
             self.contest
-        ))
-        .unwrap();
-        let task_print_page = get_html(&client, tasks_print_page_url).await?;
-        let task_pages = divide_page_by_task(&task_print_page);
+        ))?;
+        let tasks_print_page = get_html(&client, tasks_print_page_url).await?;
+        let task_pages = divide_page_by_task(&tasks_print_page);
 
-        let contest_title = get_contest_title(&tasks_page_html)?;
-        let tasks = get_tasks(&tasks_page_html)?;
+        ensure!(
+            task_pages.len() == tasks.len(),
+            "number of task pages and tasks table did not match"
+        );
 
         let template_file_path = root_dir.join(&config.template.path);
         let template_file_text = fs::read_to_string(&template_file_path).await?;
@@ -84,7 +86,7 @@ impl Add {
                     output,
                 })
                 .collect();
-            let yaml = serde_yaml::to_string(&sample_testcases)?;
+            let yaml = serde_saphyr::to_string(&sample_testcases)?;
 
             bin.push(format!("{}.rs", task.alias), template_file_text.clone());
             testcases.push(format!("{}.yaml", task.alias), yaml);
@@ -119,12 +121,12 @@ impl Add {
         }
         .write(&contest_dir)?;
 
-        let cargo_toml_path = root_dir.join("Cargo.toml");
+        let workspace_cargo_toml_path = root_dir.join("Cargo.toml");
 
-        let workspace_toml = fs::read_to_string(&cargo_toml_path).await?;
-        let mut workspace_toml: DocumentMut = workspace_toml.parse()?;
+        let workspace_cargo_toml = fs::read_to_string(&workspace_cargo_toml_path).await?;
+        let mut workspace_cargo_toml: DocumentMut = workspace_cargo_toml.parse()?;
 
-        let workspace_members = workspace_toml
+        let workspace_members = workspace_cargo_toml
             .entry("workspace")
             .or_insert(Item::Table(Table::new()))
             .as_table_mut()?
@@ -138,9 +140,9 @@ impl Add {
             workspace_members.push(&self.contest);
         }
 
-        fs::write(&cargo_toml_path, workspace_toml.to_string()).await?;
+        fs::write(&workspace_cargo_toml_path, workspace_cargo_toml.to_string()).await?;
 
-        println!("added contest `{}`", contest_title);
+        println!("added contest `{contest_title}`");
 
         Ok(())
     }

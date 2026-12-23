@@ -57,6 +57,11 @@ pub fn build_client() -> Result<Client> {
 
 #[hooq(anyhow)]
 pub async fn get_html(client: &Client, url: impl IntoUrl) -> Result<Html> {
+    Ok(get_html_with_final_url(client, url).await?.0)
+}
+
+#[hooq(anyhow)]
+pub async fn get_html_with_final_url(client: &Client, url: impl IntoUrl) -> Result<(Html, Url)> {
     let response = client
         .get(url)
         .send()
@@ -64,9 +69,11 @@ pub async fn get_html(client: &Client, url: impl IntoUrl) -> Result<Html> {
         .error_for_status()
         .map_err(|err| user_error!("{err}"))?;
 
+    let final_url = response.url().clone();
+
     let document = response.text().await?;
 
     let html = Html::parse_document(&document);
 
-    Ok(html)
+    Ok((html, final_url))
 }

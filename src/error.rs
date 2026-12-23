@@ -16,7 +16,7 @@ macro_rules! user_error {
 #[macro_export]
 macro_rules! fail {
     ($($f:tt)*) => {
-        ::std::result::Result::Err($crate::user_error!($($f)*))?
+        return ::std::result::Result::Err($crate::user_error!($($f)*).into())
     };
 }
 #[macro_export]

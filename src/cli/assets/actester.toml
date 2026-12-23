@@ -10,11 +10,14 @@ proconio = "0.5.0"
 path = "libs/src/lib.rs"
 
 [submit]
-test = true
+pre_test = true
 language_id = "6088"
 
 [clip]
-test = true
+pre_test = true
 
 [open]
 command = ["code", "$file"]
+
+[test]
+parallel_jobs = 10
