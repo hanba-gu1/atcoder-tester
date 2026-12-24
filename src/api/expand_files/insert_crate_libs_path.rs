@@ -22,7 +22,7 @@ impl Fold for CrateLibsPathInserter {
             );
         }
 
-        node
+        syn::fold::fold_path(self, node)
     }
     fn fold_use_tree(&mut self, node: syn::UseTree) -> syn::UseTree {
         let span = node.span();
